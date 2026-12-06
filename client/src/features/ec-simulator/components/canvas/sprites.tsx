@@ -318,77 +318,160 @@ export function ComponentSprite({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 2. Battery (9V Block with visible terminal posts)
+  // 2. Battery (Realistic Cylindrical Cell with + / - Caps & Voltage Badge)
   // ─────────────────────────────────────────────────────────────────────────────
   if (comp.kind === 'battery') {
     const bounds = bodyRect(pts, 18);
-    const batteryW = Math.max(bounds.w, 78);
-    const batteryH = Math.max(bounds.h, 36);
-    const batteryX = c.x - batteryW / 2;
-    const batteryY = bounds.y + bounds.h - batteryH;
-    const positiveX = batteryX + batteryW * 0.3;
-    const negativeX = batteryX + batteryW * 0.7;
-    const terminalY = batteryY + batteryH - 3;
+    const cellW = Math.max(bounds.w, 84);
+    const cellH = 30;
+    const cellX = c.x - cellW / 2;
+    const cellY = bounds.y + bounds.h - cellH - 4;
+    const capW = Math.round(cellW * 0.22);
+    const nubW = 4;
+    const nubH = 12;
     const posP = pts[0];
     const negP = pts[1] ?? pts[0];
+    const posLeadX = cellX - nubW + 2;
+    const negLeadX = cellX + cellW - 2;
+    const leadStartY = cellY + cellH / 2;
+    const voltageText = `${comp.props.voltage ?? 9}V`;
 
     return (
       <Group>
-        <Line points={[positiveX, terminalY, posP.x, posP.y]} stroke="#ef4444" strokeWidth={2.4} lineCap="round" />
-        <Line points={[negativeX, terminalY, negP.x, negP.y]} stroke="#1e293b" strokeWidth={2.4} lineCap="round" />
-
-        <Rect
-          x={batteryX}
-          y={batteryY}
-          width={batteryW}
-          height={batteryH}
-          cornerRadius={6}
-          fill="#111827"
-          stroke={sel}
-          strokeWidth={selected ? 2.5 : 1}
-          shadowBlur={selected ? 10 : 5}
-          shadowColor="rgba(0,0,0,0.4)"
-        />
-        <Rect
-          x={batteryX + 2}
-          y={batteryY + 2}
-          width={batteryW - 4}
-          height={7}
-          cornerRadius={[4, 4, 0, 0]}
-          fill="#b45309"
+        {/* Leads to breadboard pins */}
+        <Line
+          points={[posLeadX, leadStartY, posLeadX, posP.y, posP.x, posP.y]}
+          stroke="#ef4444"
+          strokeWidth={2.4}
+          lineCap="round"
+          lineJoin="round"
         />
         <Line
-          points={[batteryX + 5, batteryY + 10, batteryX + batteryW - 5, batteryY + 10]}
-          stroke="#fbbf24"
-          strokeWidth={0.7}
-          opacity={0.65}
+          points={[negLeadX, leadStartY, negLeadX, negP.y, negP.x, negP.y]}
+          stroke="#475569"
+          strokeWidth={2.4}
+          lineCap="round"
+          lineJoin="round"
         />
 
+        {/* Positive terminal nub */}
+        <Rect
+          x={cellX - nubW}
+          y={cellY + (cellH - nubH) / 2}
+          width={nubW + 2}
+          height={nubH}
+          cornerRadius={[3, 0, 0, 3]}
+          fillLinearGradientStartPoint={{ x: 0, y: 0 }}
+          fillLinearGradientEndPoint={{ x: 0, y: nubH }}
+          fillLinearGradientColorStops={[0, '#fef3c7', 0.45, '#f59e0b', 1, '#92400e']}
+          stroke="#78350f"
+          strokeWidth={0.8}
+        />
+
+        {/* Main cylindrical body */}
+        <Rect
+          x={cellX}
+          y={cellY}
+          width={cellW}
+          height={cellH}
+          cornerRadius={8}
+          fillLinearGradientStartPoint={{ x: 0, y: 0 }}
+          fillLinearGradientEndPoint={{ x: 0, y: cellH }}
+          fillLinearGradientColorStops={[0, '#334155', 0.25, '#1e293b', 0.65, '#0f172a', 1, '#020617']}
+          stroke={sel}
+          strokeWidth={selected ? 2.5 : 1}
+          shadowBlur={selected ? 10 : 6}
+          shadowColor="rgba(0,0,0,0.42)"
+        />
+
+        {/* Positive copper/gold cap */}
+        <Rect
+          x={cellX + 1}
+          y={cellY + 1}
+          width={capW}
+          height={cellH - 2}
+          cornerRadius={[7, 0, 0, 7]}
+          fillLinearGradientStartPoint={{ x: 0, y: 0 }}
+          fillLinearGradientEndPoint={{ x: 0, y: cellH - 2 }}
+          fillLinearGradientColorStops={[0, '#fde68a', 0.35, '#d97706', 0.85, '#92400e', 1, '#78350f']}
+        />
+
+        {/* Negative metallic silver cap */}
+        <Rect
+          x={cellX + cellW - Math.round(capW * 0.72) - 1}
+          y={cellY + 1}
+          width={Math.round(capW * 0.72)}
+          height={cellH - 2}
+          cornerRadius={[0, 7, 7, 0]}
+          fillLinearGradientStartPoint={{ x: 0, y: 0 }}
+          fillLinearGradientEndPoint={{ x: 0, y: cellH - 2 }}
+          fillLinearGradientColorStops={[0, '#e2e8f0', 0.4, '#94a3b8', 0.85, '#475569', 1, '#334155']}
+        />
+
+        {/* Subtle cylindrical specular highlight */}
+        <Rect
+          x={cellX + 6}
+          y={cellY + 3}
+          width={cellW - 12}
+          height={3}
+          cornerRadius={2}
+          fill="#ffffff"
+          opacity={0.18}
+        />
+
+        {/* + and - polarity labels */}
         <Text
-          x={batteryX + 10}
-          y={batteryY + 12}
-          width={batteryW - 20}
+          x={cellX + 2}
+          y={cellY + (cellH - 12) / 2}
+          width={capW - 2}
           align="center"
-          text={label || 'V1'}
-          fontSize={8}
+          text="+"
+          fontSize={12}
           fontStyle="bold"
-          fill="#fbbf24"
+          fill="#ffffff"
         />
         <Text
-          x={batteryX + 10}
-          y={batteryY + batteryH - 15}
-          width={batteryW - 20}
+          x={cellX + cellW - Math.round(capW * 0.72) - 1}
+          y={cellY + (cellH - 12) / 2}
+          width={Math.round(capW * 0.72)}
           align="center"
-          text={`${comp.props.voltage ?? 9}V DC`}
-          fontSize={10}
+          text="−"
+          fontSize={12}
+          fontStyle="bold"
+          fill="#0f172a"
+        />
+
+        {/* Center voltage badge & component label */}
+        <Rect
+          x={cellX + capW + 4}
+          y={cellY + 4}
+          width={cellW - capW - Math.round(capW * 0.72) - 8}
+          height={cellH - 8}
+          cornerRadius={4}
+          fill="rgba(37, 99, 235, 0.25)"
+          stroke="rgba(96, 165, 250, 0.55)"
+          strokeWidth={0.8}
+        />
+        <Text
+          x={cellX + capW + 4}
+          y={cellY + 6}
+          width={cellW - capW - Math.round(capW * 0.72) - 8}
+          align="center"
+          text={voltageText}
+          fontSize={9.5}
           fontStyle="bold"
           fill="#f8fafc"
         />
-
-        <Circle x={positiveX} y={terminalY} radius={4.5} fill="#b45309" stroke="#fecaca" strokeWidth={1} />
-        <Text x={positiveX - 4} y={terminalY - 4} width={8} align="center" text="+" fontSize={7} fontStyle="bold" fill="#ffffff" />
-        <Circle x={negativeX} y={terminalY} radius={4.5} fill="#334155" stroke="#cbd5e1" strokeWidth={1} />
-        <Text x={negativeX - 4} y={terminalY - 4} width={8} align="center" text="−" fontSize={7} fontStyle="bold" fill="#ffffff" />
+        <Text
+          x={cellX + capW + 4}
+          y={cellY + 16}
+          width={cellW - capW - Math.round(capW * 0.72) - 8}
+          align="center"
+          text={label || 'V1'}
+          fontSize={7.5}
+          fontStyle="bold"
+          fill="#93c5fd"
+        />
 
         {renderVisiblePins(comp, selected)}
       </Group>
