@@ -14,7 +14,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { useSimulatorStore } from '../../store/simulatorStore';
-import { COMPONENT_DEFS } from '../../data/componentDefs';
+import { COMPONENT_DEFS, isDip14Ic } from '../../data/componentDefs';
 import { formatValue } from '../../lib/format';
 import { ComponentIcon } from '../canvas/ComponentIcons';
 import OscilloscopeView from './OscilloscopeView';
@@ -219,23 +219,61 @@ const COMPONENT_DATABASE: Record<string, ComponentInfo> = {
     formula: 'Y = A ⊕ B = ĀB + AB̄',
   },
   mux: {
-    realName: '74LS157 Quad 2:1 Multiplexer',
-    package: 'DIP-16 Dual In-Line Package',
+    realName: '14-Pin Dual 2:1 Multiplexer (74157-14)',
+    package: 'DIP-14 Dual In-Line Package (VCC Pin 14, GND Pin 7)',
     category: 'Digital & ICs',
-    theory: 'Data selector: routes data from channel D0 when select S=0, or channel D1 when select S=1.',
+    theory: 'Data selector: routes data from channel D0 when select S=0, or channel D1 when select S=1. Requires Pin 14 (+5V) and Pin 7 (GND).',
     formula: 'Y = (S̄ · D0) + (S · D1)',
   },
   decoder: {
-    realName: '74LS139 Dual 2-to-4 Decoder',
-    package: 'DIP-16 Dual In-Line Package',
+    realName: '14-Pin 2-to-4 Line Decoder (74139-14)',
+    package: 'DIP-14 Dual In-Line Package (VCC Pin 14, GND Pin 7)',
     category: 'Digital & ICs',
-    theory: 'Decodes a 2-bit binary code into one of four mutually exclusive active lines.',
+    theory: 'Decodes a 2-bit binary code (A1:A0) into four mutually exclusive outputs (Y0–Y3 active HIGH, Y0̅–Y3̅ active LOW).',
   },
   flip_flop: {
     realName: '74LS74 Dual D-Type Flip-Flop',
-    package: 'DIP-14 Dual In-Line Package',
+    package: 'DIP-14 Dual In-Line Package (VCC Pin 14, GND Pin 7)',
     category: 'Sequential Circuits',
-    theory: 'Positive-edge-triggered memory element. Latches data input D to output Q on the rising edge of clock CLK.',
+    theory: 'Positive-edge-triggered memory element. Latches data input D to output Q on the rising edge of clock CLK. Pin 14 = VCC, Pin 7 = GND.',
+  },
+  power_5v: {
+    realName: 'Variable DC Power Supply',
+    package: 'Adjustable 2-Pin Power Rail Module (+V & GND)',
+    category: 'Digital Toolkit',
+    theory: 'Supplies adjustable DC voltage and a 0V GND reference. TTL ICs require a nominal 5V supply.',
+    formula: 'V_out = V_set',
+    presetChips: [
+      { label: '1.5 V (AA)', props: { voltage: 1.5 } },
+      { label: '3.3 V (Logic)', props: { voltage: 3.3 } },
+      { label: '5.0 V (TTL)', props: { voltage: 5.0 } },
+      { label: '9.0 V (Block)', props: { voltage: 9.0 } },
+      { label: '12.0 V (Supply)', props: { voltage: 12.0 } },
+    ],
+  },
+  logic_input: {
+    realName: 'Digital Logic Toggle Switch (0/1)',
+    package: 'Single-Channel TTL Driver Module',
+    category: 'Digital Toolkit',
+    theory: 'Outputs a clean TTL LOW (0V) or HIGH (5V) signal to drive 14-pin digital IC input pins.',
+  },
+  dip_switch: {
+    realName: '4-Bit DIP Logic Input Bank',
+    package: '4-Channel Slide Switch Module (D0–D3)',
+    category: 'Digital Toolkit',
+    theory: 'Provides 4 independent binary logic levels (0V/5V) for multi-input digital circuits, adders, decoders, and 7-segment displays.',
+  },
+  logic_probe: {
+    realName: 'Digital Logic Output Probe',
+    package: 'High-Impedance TTL Indicator LED',
+    category: 'Digital Toolkit',
+    theory: 'Reads digital logic voltage levels without loading the IC output: HIGH (≥2.0V, Green), LOW (≤0.8V, Red), or FLOAT (Amber).',
+  },
+  logic_bar: {
+    realName: '4-Bit Digital Output LED Bar',
+    package: '4-Channel Bargraph Display (Q0–Q3 + GND)',
+    category: 'Digital Toolkit',
+    theory: 'Displays a 4-bit binary word from digital IC outputs with live bit LEDs and hexadecimal readout.',
   },
   seven_seg: {
     realName: '0.56" Common-Cathode 7-Segment LED',
@@ -371,6 +409,7 @@ interface PropertiesPanelProps {
 }
 
 export default function PropertiesPanel({ onClose }: PropertiesPanelProps) {
+  const [sourceVoltageDraft, setSourceVoltageDraft] = useState<{ componentId: string; value: string } | null>(null);
   const {
     components,
     wires,
@@ -419,12 +458,27 @@ export default function PropertiesPanel({ onClose }: PropertiesPanelProps) {
     statusBadge = selectedComp.props.closed
       ? { label: '● CLOSED (CONDUCTING)', class: 'active' }
       : { label: '○ OPEN (ISOLATED)', class: 'idle' };
-  } else if (selectedComp?.kind?.includes('gate')) {
+  } else if (selectedComp && isDip14Ic(selectedComp.kind)) {
     statusBadge = compResult?.on
-      ? { label: '🟢 OUTPUT HIGH (+5.0 V)', class: 'active' }
-      : { label: '⚫ OUTPUT LOW (0.0 V)', class: 'idle' };
-  } else if (selectedComp?.kind === 'battery') {
-    statusBadge = { label: `● DELIVERING ${selectedComp.props.voltage ?? 9}V DC`, class: 'active' };
+      ? { label: `🟢 IC POWERED (${liveVoltage.toFixed(1)}V VCC–GND)`, class: 'active' }
+      : { label: '⚠ UNPOWERED (WIRE PIN 14 VCC & PIN 7 GND)', class: 'idle' };
+  } else if (selectedComp?.kind === 'logic_input') {
+    statusBadge = selectedComp.props.high
+      ? { label: '🟢 DRIVING HIGH (5.0 V / 1)', class: 'active' }
+      : { label: '⚫ DRIVING LOW (0.0 V / 0)', class: 'idle' };
+  } else if (selectedComp?.kind === 'logic_probe') {
+    statusBadge =
+      compResult?.reading === 1
+        ? { label: '🟢 LOGIC HIGH (1)', class: 'active' }
+        : compResult?.reading === 0
+        ? { label: '🔴 LOGIC LOW (0)', class: 'idle' }
+        : { label: '🟡 FLOATING / UNWIRED', class: 'idle' };
+  } else if (selectedComp?.kind === 'battery' || selectedComp?.kind === 'power_5v') {
+    const sourceEnabled =
+      selectedComp.kind === 'battery' || selectedComp.props.enabled !== false;
+    statusBadge = sourceEnabled
+      ? { label: `● DELIVERING ${selectedComp.props.voltage ?? 5}V DC`, class: 'active' }
+      : { label: '○ SUPPLY DISABLED', class: 'idle' };
   } else if (isConduction) {
     statusBadge = { label: '● ACTIVE IN CLOSED LOOP', class: 'active' };
   }
@@ -543,7 +597,11 @@ export default function PropertiesPanel({ onClose }: PropertiesPanelProps) {
                   : 'Operating State'}
               </span>
               <span className="ecs-tmetric-val highlight">
-                {compResult?.reading !== undefined
+                {selectedComp.kind === 'battery' || selectedComp.kind === 'power_5v'
+                  ? isSimulating && (selectedComp.kind !== 'power_5v' || selectedComp.props.enabled !== false)
+                    ? formatValue(liveVoltage, 'V')
+                    : '0 V'
+                  : compResult?.reading !== undefined
                   ? selectedComp.kind === 'ammeter'
                     ? formatValue(compResult.reading, 'A')
                     : selectedComp.kind === 'seven_seg'
@@ -628,25 +686,116 @@ export default function PropertiesPanel({ onClose }: PropertiesPanelProps) {
                 />
               </div>
 
+              {/* Digital Toolkit Interactive Controls */}
+              {selectedComp.kind === 'logic_input' && (
+                <div className="ecs-prop-row">
+                  <label className="ecs-prop-label">Logic Level</label>
+                  <button
+                    type="button"
+                    className={`ecs-dtk-bit-btn${selectedComp.props.high ? ' is-high' : ' is-low'}`}
+                    onClick={() => updateProps(selectedComp.id, { high: !selectedComp.props.high })}
+                  >
+                    {selectedComp.props.high ? 'HIGH (1 · 5V)' : 'LOW (0 · 0V)'}
+                  </button>
+                </div>
+              )}
+
+              {selectedComp.kind === 'dip_switch' && (
+                <div className="ecs-prop-row">
+                  <label className="ecs-prop-label">DIP Bits</label>
+                  <div className="ecs-dtk-bits">
+                    {[0, 1, 2, 3].map((b) => {
+                      const onBit = Boolean(selectedComp.props[`b${b}`]);
+                      return (
+                        <button
+                          key={b}
+                          type="button"
+                          className={`ecs-dtk-mini-bit${onBit ? ' is-high' : ''}`}
+                          onClick={() => updateProps(selectedComp.id, { [`b${b}`]: !onBit })}
+                        >
+                          D{b}:{onBit ? '1' : '0'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {selectedComp.kind === 'power_5v' && (
+                <div className="ecs-prop-row">
+                  <label className="ecs-prop-label">Output Power</label>
+                  <button
+                    type="button"
+                    className={`ecs-dtk-bit-btn${selectedComp.props.enabled !== false ? ' is-high' : ' is-low'}`}
+                    onClick={() => updateProps(selectedComp.id, { enabled: selectedComp.props.enabled === false })}
+                  >
+                    {selectedComp.props.enabled !== false
+                      ? `ENABLED (+${selectedComp.props.voltage ?? 5}V)`
+                      : 'DISABLED (OFF)'}
+                  </button>
+                </div>
+              )}
+
               {/* Numerical Properties */}
               {Object.entries(selectedComp.props)
-                .filter(([k]) => !['label', 'closed', 'light', 'wiper', 'detected'].includes(k))
-                .map(([key, val]) => (
-                  <div key={key} className="ecs-prop-row">
-                    <label className="ecs-prop-label">{key.charAt(0).toUpperCase() + key.slice(1)}</label>
-                    <div className="ecs-prop-input-wrap">
-                      <input
-                        className="ecs-prop-input"
-                        type={typeof val === 'number' ? 'number' : 'text'}
-                        value={String(val)}
-                        onChange={(e) => {
-                          const n = parseFloat(e.target.value);
-                          updateProps(selectedComp.id, { [key]: isNaN(n) ? e.target.value : n });
-                        }}
-                      />
+                .filter(([k]) => !['label', 'closed', 'light', 'wiper', 'detected', 'high', 'enabled', 'b0', 'b1', 'b2', 'b3'].includes(k))
+                .map(([key, val]) => {
+                  const isSourceVoltage =
+                    ['battery', 'power_5v'].includes(selectedComp.kind) && key === 'voltage';
+                  const voltageValue =
+                    isSourceVoltage && sourceVoltageDraft?.componentId === selectedComp.id
+                      ? sourceVoltageDraft.value
+                      : String(val);
+
+                  return (
+                    <div key={key} className="ecs-prop-row">
+                      <label className="ecs-prop-label">{key.charAt(0).toUpperCase() + key.slice(1)}</label>
+                      <div className="ecs-prop-input-wrap">
+                        <input
+                          className="ecs-prop-input"
+                          type={typeof val === 'number' || isSourceVoltage ? 'number' : 'text'}
+                          min={isSourceVoltage ? 0 : undefined}
+                          max={isSourceVoltage ? 220 : undefined}
+                          step={isSourceVoltage ? 0.1 : undefined}
+                          value={voltageValue}
+                          onFocus={() => {
+                            if (isSourceVoltage) {
+                              setSourceVoltageDraft({ componentId: selectedComp.id, value: voltageValue });
+                            }
+                          }}
+                          onChange={(e) => {
+                            if (isSourceVoltage) {
+                              const raw = e.currentTarget.value;
+                              const nextVoltage = Number(raw);
+                              const valid = raw !== '' && Number.isFinite(nextVoltage) && nextVoltage >= 0 && nextVoltage <= 220;
+                              e.currentTarget.setCustomValidity(
+                                raw !== '' && !valid ? 'Enter a voltage between 0 and 220 V.' : '',
+                              );
+                              setSourceVoltageDraft({ componentId: selectedComp.id, value: raw });
+                              if (valid) updateProps(selectedComp.id, { [key]: nextVoltage });
+                              return;
+                            }
+                            const n = parseFloat(e.target.value);
+                            updateProps(selectedComp.id, { [key]: isNaN(n) ? e.target.value : n });
+                          }}
+                          onBlur={(e) => {
+                            if (!isSourceVoltage) return;
+                            const raw = e.currentTarget.value;
+                            const nextVoltage = Number(raw);
+                            const valid = raw !== '' && Number.isFinite(nextVoltage) && nextVoltage >= 0 && nextVoltage <= 220;
+                            if (!valid) {
+                              e.currentTarget.setCustomValidity('Enter a voltage between 0 and 220 V.');
+                              e.currentTarget.reportValidity();
+                            } else {
+                              e.currentTarget.setCustomValidity('');
+                            }
+                            setSourceVoltageDraft(null);
+                          }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
             </div>
           </div>
 
@@ -687,10 +836,11 @@ export default function PropertiesPanel({ onClose }: PropertiesPanelProps) {
                 {(() => {
                   const tt = getTruthTable(selectedComp.kind);
                   if (!tt) return null;
-                  const in1V = simResult?.pinVoltages[`${selectedComp.id}.in1`] ?? 0;
-                  const in2V = simResult?.pinVoltages[`${selectedComp.id}.in2`] ?? 0;
-                  const bitA = in1V > 2.0 ? 1 : 0;
-                  const bitB = in2V > 2.0 ? 1 : 0;
+                  const gndV = simResult?.pinVoltages[`${selectedComp.id}:gnd`] ?? 0;
+                  const in1V = (simResult?.pinVoltages[`${selectedComp.id}:1a`] ?? 0) - gndV;
+                  const in2V = (simResult?.pinVoltages[`${selectedComp.id}:1b`] ?? 0) - gndV;
+                  const bitA = in1V >= 2.0 ? 1 : 0;
+                  const bitB = in2V >= 2.0 ? 1 : 0;
 
                   return (
                     <table className="ecs-truth-table">
@@ -737,11 +887,18 @@ export default function PropertiesPanel({ onClose }: PropertiesPanelProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.entries(selectedComp.leads).map(([pinId, hole]) => {
-                    const pinVolt = simResult?.pinVoltages[`${selectedComp.id}.${pinId}`];
+                  {compDef.pins.map((pinDef, idx) => {
+                    const hole = selectedComp.leads[pinDef.id];
+                    const pinId = pinDef.id;
+                    const pinVolt = simResult?.pinVoltages[`${selectedComp.id}:${pinId}`];
                     const isPos = pinId === '+' || pinId === 'vcc' || pinId === '5v';
                     const isNeg = pinId === '-' || pinId === 'gnd';
-                    const isOut = pinId === 'out' || pinId === 'y' || pinId === 'q';
+                    const isOut =
+                      pinId === 'out' ||
+                      pinId.endsWith('y') ||
+                      pinId.includes('q') ||
+                      /^y\d/.test(pinId);
+                    const pinNum = isDip14Ic(selectedComp.kind) ? `P${idx + 1} · ` : '';
 
                     return (
                       <tr key={pinId}>
@@ -749,7 +906,7 @@ export default function PropertiesPanel({ onClose }: PropertiesPanelProps) {
                           <span
                             className={`ecs-pin-pill${isPos ? ' pos' : isNeg ? ' neg' : isOut ? ' out' : ''}`}
                           >
-                            {isPos ? '+ (VCC)' : isNeg ? '− (GND)' : pinId.toUpperCase()}
+                            {pinNum}{pinDef.label}
                           </span>
                         </td>
                         <td style={{ color: 'var(--ecs-text-2)' }}>{describeHole(hole)}</td>

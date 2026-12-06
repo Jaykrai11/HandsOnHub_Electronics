@@ -1,6 +1,6 @@
 import { Circle, Group, Line, Rect, Text, Arc } from 'react-konva';
 import { holeToPixel } from '../../lib/breadboard';
-import { getComponentDef } from '../../data/componentDefs';
+import { getComponentDef, isDip14Ic } from '../../data/componentDefs';
 import type { PlacedComponent } from '../../types';
 
 interface ComponentPin {
@@ -203,12 +203,29 @@ interface SpriteProps {
   selected?: boolean;
   on?: boolean;
   reading?: string;
+  rawReading?: number;
   dark?: boolean;
   labelColor?: string;
   brightness?: number;
+  pinVoltages?: Record<string, number>;
+  isSimulating?: boolean;
+  eraseMode?: boolean;
+  onToggleProp?: (propKey: string, val: boolean) => void;
 }
 
-export function ComponentSprite({ comp, selected, on, reading, dark, labelColor: propLabelColor }: SpriteProps) {
+export function ComponentSprite({
+  comp,
+  selected,
+  on,
+  reading,
+  rawReading,
+  dark,
+  labelColor: propLabelColor,
+  pinVoltages,
+  isSimulating,
+  eraseMode,
+  onToggleProp,
+}: SpriteProps) {
   const pts = leadPixels(comp);
   const c = centroid(pts);
   const sel = selected ? '#38bdf8' : '#475569';
@@ -301,49 +318,78 @@ export function ComponentSprite({ comp, selected, on, reading, dark, labelColor:
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 2. Battery (Real 9V Block / DC Power Supply with Snap Terminals)
+  // 2. Battery (9V Block with visible terminal posts)
   // ─────────────────────────────────────────────────────────────────────────────
   if (comp.kind === 'battery') {
-    const b = bodyRect(pts, 18);
+    const bounds = bodyRect(pts, 18);
+    const batteryW = Math.max(bounds.w, 78);
+    const batteryH = Math.max(bounds.h, 36);
+    const batteryX = c.x - batteryW / 2;
+    const batteryY = bounds.y + bounds.h - batteryH;
+    const positiveX = batteryX + batteryW * 0.3;
+    const negativeX = batteryX + batteryW * 0.7;
+    const terminalY = batteryY + batteryH - 3;
     const posP = pts[0];
     const negP = pts[1] ?? pts[0];
 
     return (
       <Group>
-        {/* Heavy Gauge Copper Wire Leads from Snap to Breadboard Pins */}
-        <Line points={[b.x + 10, b.y + b.h, posP.x, posP.y]} stroke="#ef4444" strokeWidth={2.4} lineCap="round" />
-        <Line points={[b.x + b.w - 10, b.y + b.h, negP.x, negP.y]} stroke="#1e293b" strokeWidth={2.4} lineCap="round" />
+        <Line points={[positiveX, terminalY, posP.x, posP.y]} stroke="#ef4444" strokeWidth={2.4} lineCap="round" />
+        <Line points={[negativeX, terminalY, negP.x, negP.y]} stroke="#1e293b" strokeWidth={2.4} lineCap="round" />
 
-        {/* Battery Main Body */}
         <Rect
-          x={b.x}
-          y={b.y}
-          width={b.w}
-          height={b.h}
+          x={batteryX}
+          y={batteryY}
+          width={batteryW}
+          height={batteryH}
           cornerRadius={6}
-          fill="#090d16"
+          fill="#111827"
           stroke={sel}
           strokeWidth={selected ? 2.5 : 1}
           shadowBlur={selected ? 10 : 5}
           shadowColor="rgba(0,0,0,0.4)"
         />
+        <Rect
+          x={batteryX + 2}
+          y={batteryY + 2}
+          width={batteryW - 4}
+          height={7}
+          cornerRadius={[4, 4, 0, 0]}
+          fill="#b45309"
+        />
+        <Line
+          points={[batteryX + 5, batteryY + 10, batteryX + batteryW - 5, batteryY + 10]}
+          stroke="#fbbf24"
+          strokeWidth={0.7}
+          opacity={0.65}
+        />
 
-        {/* Golden Metallic Header Foil */}
-        <Rect x={b.x} y={b.y} width={b.w} height={5} cornerRadius={[6, 6, 0, 0]} fill="#d97706" opacity={0.9} />
+        <Text
+          x={batteryX + 10}
+          y={batteryY + 12}
+          width={batteryW - 20}
+          align="center"
+          text={label || 'V1'}
+          fontSize={8}
+          fontStyle="bold"
+          fill="#fbbf24"
+        />
+        <Text
+          x={batteryX + 10}
+          y={batteryY + batteryH - 15}
+          width={batteryW - 20}
+          align="center"
+          text={`${comp.props.voltage ?? 9}V DC`}
+          fontSize={10}
+          fontStyle="bold"
+          fill="#f8fafc"
+        />
 
-        {/* (+) Circular Terminal Stud */}
-        <Circle x={b.x + 8} y={b.y + b.h / 2} radius={4} fill="#ef4444" stroke="#fca5a5" strokeWidth={0.8} />
-        <Text x={b.x + 4} y={b.y + b.h / 2 - 4} width={8} align="center" text="+" fontSize={7} fontStyle="bold" fill="#ffffff" />
+        <Circle x={positiveX} y={terminalY} radius={4.5} fill="#b45309" stroke="#fecaca" strokeWidth={1} />
+        <Text x={positiveX - 4} y={terminalY - 4} width={8} align="center" text="+" fontSize={7} fontStyle="bold" fill="#ffffff" />
+        <Circle x={negativeX} y={terminalY} radius={4.5} fill="#334155" stroke="#cbd5e1" strokeWidth={1} />
+        <Text x={negativeX - 4} y={terminalY - 4} width={8} align="center" text="−" fontSize={7} fontStyle="bold" fill="#ffffff" />
 
-        {/* (−) Hexagonal/Octagonal Socket Terminal */}
-        <Circle x={b.x + b.w - 8} y={b.y + b.h / 2} radius={4.5} fill="#1e293b" stroke="#94a3b8" strokeWidth={1} />
-        <Text x={b.x + b.w - 12} y={b.y + b.h / 2 - 4} width={8} align="center" text="−" fontSize={7} fontStyle="bold" fill="#ffffff" />
-
-        {/* Label and Voltage */}
-        <Text x={b.x} y={b.y + 6} width={b.w} align="center" text={label || 'DC SOURCE'} fontSize={7.5} fontStyle="bold" fill="#fbbf24" letterSpacing={0.5} />
-        <Text x={b.x} y={b.y + b.h - 13} width={b.w} align="center" text={`${comp.props.voltage ?? 9}V DC`} fontSize={9.5} fontStyle="bold" fill="#ffffff" />
-
-        {/* High-Visibility Pin Contacts & Badges on Top */}
         {renderVisiblePins(comp, selected)}
       </Group>
     );
@@ -683,51 +729,599 @@ export function ComponentSprite({ comp, selected, on, reading, dark, labelColor:
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 11. Logic Gates & ICs (Realistic DIP-14 Package with Alignment Notch & Pin Legs)
+  // 11. Standard 14-Pin DIP ICs (Straddling Central Breadboard Trough with VCC & GND)
   // ─────────────────────────────────────────────────────────────────────────────
-  if (['and_gate', 'or_gate', 'not_gate', 'nand_gate', 'nor_gate', 'xor_gate', 'mux', 'decoder', 'flip_flop'].includes(comp.kind)) {
-    const b = bodyRect(pts, 20);
-    const gateName =
-      comp.kind === 'and_gate' ? '74LS08'
-      : comp.kind === 'or_gate' ? '74LS32'
-      : comp.kind === 'not_gate' ? '74LS04'
-      : comp.kind === 'nand_gate' ? '74LS00'
-      : comp.kind === 'nor_gate' ? '74LS02'
-      : comp.kind === 'xor_gate' ? '74LS86'
-      : comp.kind === 'mux' ? '74LS157'
-      : comp.kind === 'decoder' ? '74LS139'
-      : '74LS74';
+  if (isDip14Ic(comp.kind)) {
+    const gateNames: Record<string, { part: string; sub: string }> = {
+      and_gate: { part: '74LS08', sub: 'QUAD 2-IN AND' },
+      or_gate: { part: '74LS32', sub: 'QUAD 2-IN OR' },
+      not_gate: { part: '74LS04', sub: 'HEX INVERTER' },
+      nand_gate: { part: '74LS00', sub: 'QUAD 2-IN NAND' },
+      nor_gate: { part: '74LS02', sub: 'QUAD 2-IN NOR' },
+      xor_gate: { part: '74LS86', sub: 'QUAD 2-IN XOR' },
+      mux: { part: '74157-14', sub: 'DUAL 2:1 MUX' },
+      decoder: { part: '74139-14', sub: '2:4 DECODER' },
+      flip_flop: { part: '74LS74', sub: 'DUAL D FLIP-FLOP' },
+    };
+    const meta = gateNames[comp.kind] ?? { part: '74LSxx', sub: 'DIP-14 IC' };
 
-    const isHigh = Boolean(on);
-    const icBodyY = b.y - 10;
+    const pins = getVisiblePins(comp);
+    const xs = pins.map((p) => p.x);
+    const ys = pins.map((p) => p.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const midY = (minY + maxY) / 2;
+
+    const bodyX = minX - 8;
+    const bodyW = Math.max(maxX - minX + 16, 120);
+    const bodyY = minY + 5;
+    const bodyH = Math.max(maxY - minY - 10, 38);
+
+    const rot180 = ((comp.rotation % 360) + 360) % 360 === 180;
+    const notchRight = rot180 !== comp.flipH;
+    const powered = Boolean(on);
+    const vccV = pinVoltages?.[`${comp.id}:vcc`] ?? 0;
+    const gndV = pinVoltages?.[`${comp.id}:gnd`] ?? 0;
 
     return (
       <Group>
-        {/* Silver DIP Pins entering breadboard holes */}
-        {pts.map((p, i) => (
-          <Group key={i}>
-            <Line points={[p.x, p.y, p.x, icBodyY + 26]} stroke="#cbd5e1" strokeWidth={2.4} lineCap="square" />
-            <Line points={[p.x - 0.5, p.y, p.x - 0.5, icBodyY + 26]} stroke="#94a3b8" strokeWidth={0.8} />
+        {/* 14 Silver Gull-Wing DIP Legs entering breadboard holes */}
+        {pins.map((pin) => {
+          const isTop = pin.y < midY;
+          const legEnd = isTop ? bodyY + 2 : bodyY + bodyH - 2;
+          return (
+            <Group key={pin.id}>
+              {/* Outer dark socket + metallic pin tip */}
+              <Circle x={pin.x} y={pin.y} radius={4.2} fill="#020617" stroke="#1e293b" strokeWidth={0.7} />
+              <Circle x={pin.x} y={pin.y} radius={2.5} fill="#e2e8f0" stroke="#64748b" strokeWidth={0.6} />
+              {/* Wide shoulder tab at IC package edge */}
+              <Line points={[pin.x, pin.y, pin.x, legEnd]} stroke="#cbd5e1" strokeWidth={3.2} lineCap="butt" />
+              <Line points={[pin.x - 0.8, pin.y, pin.x - 0.8, legEnd]} stroke="#f8fafc" strokeWidth={0.9} />
+            </Group>
+          );
+        })}
+
+        {/* Molded Matte-Black Epoxy DIP-14 Package Body */}
+        <Rect
+          x={bodyX}
+          y={bodyY}
+          width={bodyW}
+          height={bodyH}
+          cornerRadius={3}
+          fill="#18181b"
+          stroke={selected ? '#38bdf8' : '#3f3f46'}
+          strokeWidth={selected ? 2 : 1}
+          shadowBlur={6}
+          shadowColor="rgba(0,0,0,0.45)"
+          shadowOffsetY={2}
+        />
+
+        {/* Subtle beveled inner sheen */}
+        <Rect
+          x={bodyX + 2}
+          y={bodyY + 2}
+          width={bodyW - 4}
+          height={bodyH - 4}
+          cornerRadius={2}
+          stroke="rgba(255,255,255,0.06)"
+          strokeWidth={0.8}
+        />
+
+        {/* Standard U-Shaped Pin-1 Orientation Notch */}
+        <Arc
+          x={notchRight ? bodyX + bodyW : bodyX}
+          y={bodyY + bodyH / 2}
+          innerRadius={0}
+          outerRadius={5}
+          angle={180}
+          rotation={notchRight ? 90 : 270}
+          fill="#27272a"
+          stroke="#3f3f46"
+          strokeWidth={0.8}
+        />
+
+        {/* Pin 1 Indentation Dot */}
+        <Circle
+          x={notchRight ? bodyX + bodyW - 8 : bodyX + 8}
+          y={notchRight ? bodyY + 12 : bodyY + bodyH - 12}
+          radius={1.8}
+          fill="#52525b"
+        />
+
+        {/* Laser-Etched IC Part Number & Function */}
+        <Text
+          x={bodyX + 10}
+          y={bodyY + bodyH / 2 - 8}
+          width={bodyW - 26}
+          align="center"
+          text={`${meta.part}  (${label})`}
+          fontSize={8}
+          fontStyle="bold"
+          fill="#f4f4f5"
+          fontFamily="ui-monospace, monospace"
+        />
+        <Text
+          x={bodyX + 10}
+          y={bodyY + bodyH / 2 + 1.5}
+          width={bodyW - 26}
+          align="center"
+          text={meta.sub}
+          fontSize={6.2}
+          fill="#a1a1aa"
+          fontFamily="ui-monospace, monospace"
+        />
+
+        {/* Power Status LED (Green = Powered VCC/GND, Amber = Unpowered) */}
+        <Circle
+          x={notchRight ? bodyX + 9 : bodyX + bodyW - 9}
+          y={bodyY + bodyH / 2}
+          radius={3.2}
+          fill={
+            !isSimulating
+              ? '#27272a'
+              : powered
+              ? '#22c55e'
+              : '#f59e0b'
+          }
+          stroke={
+            !isSimulating
+              ? '#52525b'
+              : powered
+              ? '#86efac'
+              : '#fde68a'
+          }
+          strokeWidth={0.8}
+          shadowBlur={isSimulating && powered ? 7 : 0}
+          shadowColor="#22c55e"
+        />
+
+        {/* Crisp On-Package Pinout Labels for All 14 Pins */}
+        {pins.map((pin) => {
+          const isTop = pin.y < midY;
+          const lblY = isTop ? bodyY + 2.5 : bodyY + bodyH - 10;
+          const isVcc = pin.id === 'vcc';
+          const isGnd = pin.id === 'gnd';
+          const isOut =
+            pin.id.endsWith('y') ||
+            pin.id.includes('q') ||
+            /^y\d/.test(pin.id);
+          const vPin = pinVoltages?.[`${comp.id}:${pin.id}`];
+          const pinHigh = isSimulating && powered && vPin !== undefined && vPin - gndV >= 2.0;
+
+          let fg = '#cbd5e1';
+          if (isVcc) fg = '#f87171';
+          else if (isGnd) fg = '#60a5fa';
+          else if (isOut) fg = pinHigh ? '#4ade80' : '#34d399';
+          else if (pinHigh) fg = '#fde047';
+
+          return (
+            <Group key={`lbl-${pin.id}`} listening={false}>
+              {isOut && isSimulating && powered && (
+                <Circle
+                  x={pin.x}
+                  y={isTop ? bodyY + 11.5 : bodyY + bodyH - 11.5}
+                  radius={1.5}
+                  fill={pinHigh ? '#22c55e' : '#3f3f46'}
+                />
+              )}
+              <Text
+                x={pin.x - 9}
+                y={lblY}
+                width={18}
+                align="center"
+                text={pin.label}
+                fontSize={pin.label.length > 3 ? 5.2 : 6}
+                fontStyle="bold"
+                fill={fg}
+                fontFamily="ui-monospace, monospace"
+              />
+            </Group>
+          );
+        })}
+
+        {/* Tooltip-style VCC voltage badge when unpowered during simulation */}
+        {isSimulating && !powered && (
+          <Group listening={false}>
+            <Rect
+              x={bodyX + bodyW / 2 - 42}
+              y={bodyY - 13}
+              width={84}
+              height={11}
+              cornerRadius={3}
+              fill="rgba(245, 158, 11, 0.92)"
+            />
+            <Text
+              x={bodyX + bodyW / 2 - 42}
+              y={bodyY - 11.5}
+              width={84}
+              align="center"
+              text={`NO PWR (${(vccV - gndV).toFixed(1)}V)`}
+              fontSize={6.5}
+              fontStyle="bold"
+              fill="#0f172a"
+              fontFamily="monospace"
+            />
           </Group>
+        )}
+      </Group>
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 11b. Digital Toolkit Hardware Modules (variable PSU, Metal Toggle, CTS DIP, Probe, Bargraph)
+  // ─────────────────────────────────────────────────────────────────────────────
+  if (comp.kind === 'power_5v') {
+    const enabled = comp.props.enabled === undefined ? true : Boolean(comp.props.enabled);
+    const supplyVoltage = Number(comp.props.voltage ?? 5);
+    const supplyVoltageLabel = Number.isFinite(supplyVoltage) ? `${supplyVoltage}V` : '5V';
+    const p1 = pts[0];
+    const p2 = pts[1] ?? pts[0];
+    const minY = Math.min(p1.y, p2.y);
+    const maxY = Math.max(p1.y, p2.y);
+    const placeBelow = minY > 240;
+    const cx = (p1.x + p2.x) / 2;
+    const bw = 58;
+    const bh = 34;
+    const bx = cx - bw / 2;
+    const by = placeBelow ? maxY + 20 : minY - bh - 20;
+
+    return (
+      <Group>
+        {/* Gold-Plated Header Pins into Breadboard Rails */}
+        <Line points={[p1.x, p1.y, cx - 8, placeBelow ? by : by + bh]} stroke="#ef4444" strokeWidth={2.4} lineCap="round" />
+        <Line points={[p2.x, p2.y, cx + 8, placeBelow ? by : by + bh]} stroke="#2563eb" strokeWidth={2.4} lineCap="round" />
+
+        {/* MB102 Matte-Black FR-4 PCB */}
+        <Rect
+          x={bx}
+          y={by}
+          width={bw}
+          height={bh}
+          cornerRadius={4}
+          fill="#0b1220"
+          stroke={selected ? '#38bdf8' : '#334155'}
+          strokeWidth={selected ? 2 : 1}
+          shadowBlur={7}
+          shadowColor="rgba(0,0,0,0.4)"
+          shadowOffsetY={2}
+        />
+        {/* Gold PCB Edge Trace Accent */}
+        <Rect x={bx + 2} y={by + 2} width={bw - 4} height={bh - 4} cornerRadius={3} stroke="rgba(251, 191, 36, 0.28)" strokeWidth={0.8} />
+
+        {/* Silver DC Barrel Input Jack (Left Edge) */}
+        <Rect x={bx - 3} y={by + 6} width={12} height={13} cornerRadius={2} fill="#18181b" stroke="#94a3b8" strokeWidth={0.8} />
+        <Circle x={bx + 3} y={by + 12.5} radius={2.5} fill="#cbd5e1" />
+
+        {/* AMS1117 5.0V Linear Regulator Chip (SOT-223) */}
+        <Rect x={bx + 15} y={by + 5} width={10} height={8} cornerRadius={1} fill="#18181b" stroke="#475569" strokeWidth={0.6} />
+        <Rect x={bx + 17} y={by + 3} width={6} height={2.5} fill="#cbd5e1" />
+
+        {/* Filter Capacitor */}
+        <Circle x={bx + 19} y={by + 22} radius={4.5} fill="#1e3a8a" stroke="#60a5fa" strokeWidth={0.7} />
+        <Line points={[bx + 17, by + 22, bx + 21, by + 22]} stroke="#cbd5e1" strokeWidth={0.8} />
+
+        {/* Glowing Green PWR LED */}
+        <Circle
+          x={bx + 33}
+          y={by + 8}
+          radius={2.6}
+          fill={enabled && isSimulating ? '#22c55e' : enabled ? '#15803d' : '#1e293b'}
+          stroke="#475569"
+          strokeWidth={0.6}
+          shadowBlur={enabled && isSimulating ? 8 : 0}
+          shadowColor="#22c55e"
+        />
+        <Text
+          x={bx + 27}
+          y={by + 12}
+          width={29}
+          align="center"
+          text={supplyVoltageLabel}
+          fontSize={supplyVoltageLabel.length > 4 ? 5 : 6.5}
+          fontStyle="bold"
+          fill="#fbbf24"
+          fontFamily="monospace"
+        />
+
+        {/* Real Tactile Latching ON/OFF Switch */}
+        <Group
+          onClick={(e) => {
+            if (eraseMode) return;
+            e.cancelBubble = true;
+            onToggleProp?.('enabled', !enabled);
+          }}
+        >
+          <Rect
+            x={bx + 29}
+            y={by + 20}
+            width={24}
+            height={10}
+            cornerRadius={2}
+            fill={enabled ? '#16a34a' : '#334155'}
+            stroke="#94a3b8"
+            strokeWidth={0.8}
+          />
+          <Rect x={enabled ? bx + 42 : bx + 31} y={by + 21.5} width={9} height={7} cornerRadius={1.5} fill="#f8fafc" />
+          <Text
+            x={bx + 30}
+            y={by + 22}
+            width={22}
+            align={enabled ? 'left' : 'right'}
+            text={enabled ? 'ON' : 'OFF'}
+            fontSize={5.5}
+            fontStyle="bold"
+            fill="#ffffff"
+            fontFamily="monospace"
+          />
+        </Group>
+        {renderVisiblePins(comp, selected)}
+      </Group>
+    );
+  }
+
+  if (comp.kind === 'logic_input') {
+    const high = Boolean(comp.props.high);
+    const p = pts[0];
+    const bw = 26;
+    const bh = 30;
+    const bx = p.x - bw / 2;
+    const by = p.y - bh - 14;
+
+    return (
+      <Group>
+        <Line points={[p.x, p.y, p.x, by + bh]} stroke="#cbd5e1" strokeWidth={2.4} />
+        <Group
+          onClick={(e) => {
+            if (eraseMode) return;
+            e.cancelBubble = true;
+            onToggleProp?.('high', !high);
+          }}
+        >
+          {/* Matte Black Breakout PCB */}
+          <Rect
+            x={bx}
+            y={by}
+            width={bw}
+            height={bh}
+            cornerRadius={3}
+            fill="#111827"
+            stroke={selected ? '#38bdf8' : high ? '#22c55e' : '#475569'}
+            strokeWidth={selected ? 2 : 1}
+            shadowBlur={6}
+            shadowColor="rgba(0,0,0,0.4)"
+            shadowOffsetY={2}
+          />
+          {/* SMD Status LED */}
+          <Circle
+            x={bx + 6}
+            y={by + 6}
+            radius={2.3}
+            fill={high ? '#22c55e' : '#ef4444'}
+            shadowBlur={high ? 7 : 3}
+            shadowColor={high ? '#22c55e' : '#ef4444'}
+          />
+          <Text x={bx + 10} y={by + 3} width={14} align="center" text={high ? '1' : '0'} fontSize={7.5} fontStyle="bold" fill={high ? '#4ade80' : '#f87171'} fontFamily="monospace" />
+
+          {/* Brushed Chrome Hex Mounting Nut & Bushing */}
+          <Circle x={p.x} y={by + 18} radius={6.5} fill="#94a3b8" stroke="#475569" strokeWidth={0.8} />
+          <Circle x={p.x} y={by + 18} radius={4} fill="#1e293b" />
+
+          {/* Metallic Chrome Bat-Handle Toggle Lever */}
+          <Line
+            points={[p.x, by + 18, high ? p.x + 5 : p.x - 5, high ? by + 11 : by + 24]}
+            stroke="#e2e8f0"
+            strokeWidth={3.5}
+            lineCap="round"
+          />
+          <Circle
+            x={high ? p.x + 5.5 : p.x - 5.5}
+            y={high ? by + 10.5 : by + 24.5}
+            radius={2.4}
+            fill="#f8fafc"
+            stroke="#64748b"
+            strokeWidth={0.6}
+          />
+        </Group>
+        <Text x={p.x - 20} y={by - 10} width={40} align="center" text={label} fontSize={7.5} fontStyle="bold" fill={labelColor} />
+        {renderVisiblePins(comp, selected)}
+      </Group>
+    );
+  }
+
+  if (comp.kind === 'dip_switch') {
+    const bw = Math.max(pts[3].x - pts[0].x + 18, 74);
+    const bh = 34;
+    const bx = c.x - bw / 2;
+    const by = c.y - bh - 14;
+    const val =
+      (comp.props.b0 ? 1 : 0) +
+      (comp.props.b1 ? 2 : 0) +
+      (comp.props.b2 ? 4 : 0) +
+      (comp.props.b3 ? 8 : 0);
+
+    return (
+      <Group>
+        {pts.map((p, i) => (
+          <Line key={i} points={[p.x, p.y, p.x, by + bh]} stroke="#cbd5e1" strokeWidth={2.4} />
         ))}
+        {/* CTS Glossy Red DIP Switch Package */}
+        <Rect
+          x={bx}
+          y={by}
+          width={bw}
+          height={bh}
+          cornerRadius={3}
+          fill="#dc2626"
+          stroke={selected ? '#38bdf8' : '#7f1d1d'}
+          strokeWidth={selected ? 2 : 1.1}
+          shadowBlur={6}
+          shadowColor="rgba(0,0,0,0.4)"
+          shadowOffsetY={2}
+        />
+        {/* Molded Bevel Rim */}
+        <Line points={[bx + 2, by + 2, bx + bw - 2, by + 2]} stroke="rgba(255,255,255,0.35)" strokeWidth={1.2} />
+        <Text x={bx + 4} y={by + 3.5} text="ON ↑" fontSize={6} fontStyle="bold" fill="#fef2f2" fontFamily="monospace" />
+        <Text
+          x={bx + 24}
+          y={by + 3.5}
+          width={bw - 28}
+          align="right"
+          text={`0x${val.toString(16).toUpperCase()}`}
+          fontSize={6.5}
+          fontStyle="bold"
+          fill="#fef08a"
+          fontFamily="monospace"
+        />
 
-        {/* DIP IC Molded Matte Black Epoxy Body */}
-        <Rect x={b.x} y={icBodyY} width={b.w} height={26} cornerRadius={3} fill="#18181b" stroke={sel} strokeWidth={selected ? 2 : 1} shadowBlur={4} shadowColor="rgba(0,0,0,0.35)" />
+        {[0, 1, 2, 3].map((i) => {
+          const p = pts[i];
+          const bitOn = Boolean(comp.props[`b${i}`]);
+          return (
+            <Group
+              key={i}
+              onClick={(e) => {
+                if (eraseMode) return;
+                e.cancelBubble = true;
+                onToggleProp?.(`b${i}`, !bitOn);
+              }}
+            >
+              {/* Recessed Switch Well */}
+              <Rect x={p.x - 4.5} y={by + 11} width={9} height={15} cornerRadius={1} fill="#18181b" stroke="#7f1d1d" strokeWidth={0.7} />
+              {/* Cream-White Tactile Actuator */}
+              <Rect
+                x={p.x - 3.5}
+                y={bitOn ? by + 12 : by + 19}
+                width={7}
+                height={6}
+                cornerRadius={1}
+                fill={bitOn ? '#ffffff' : '#e2e8f0'}
+                stroke="#475569"
+                strokeWidth={0.5}
+              />
+              {/* Tiny Channel Indicator Dot */}
+              <Circle x={p.x} y={by + 10} radius={1.3} fill={bitOn ? '#4ade80' : '#7f1d1d'} />
+              <Text x={p.x - 4} y={by + 27} width={8} align="center" text={String(i + 1)} fontSize={5.5} fontStyle="bold" fill="#fef2f2" fontFamily="monospace" />
+            </Group>
+          );
+        })}
+        {renderVisiblePins(comp, selected)}
+      </Group>
+    );
+  }
 
-        {/* Semi-Circular Orientation Notch on Left Edge */}
-        <Arc x={b.x} y={icBodyY + 13} innerRadius={0} outerRadius={3.5} angle={180} rotation={270} fill="#27272a" />
+  if (comp.kind === 'logic_probe') {
+    const p = pts[0];
+    const stateVal = rawReading ?? -1; // 1 = HIGH, 0 = LOW, -1 = FLOAT/Z
+    const isHigh = isSimulating && stateVal === 1;
+    const isLow = isSimulating && stateVal === 0;
+    const ledFill = !isSimulating ? '#334155' : isHigh ? '#22c55e' : isLow ? '#ef4444' : '#f59e0b';
+    const stateChar = !isSimulating ? '−' : isHigh ? 'H' : isLow ? 'L' : 'Z';
+    const cy = p.y - 23;
 
-        {/* Pin 1 Dot Indentation */}
-        <Circle x={b.x + 6} y={icBodyY + 19} radius={1.4} fill="#3f3f46" />
+    return (
+      <Group>
+        <Line points={[p.x, p.y, p.x, cy + 10]} stroke="#cbd5e1" strokeWidth={2.4} />
+        {isSimulating && (isHigh || isLow) && (
+          <Circle x={p.x} y={cy} radius={16} fill={isHigh ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.24)'} listening={false} />
+        )}
+        {/* Brushed Chrome Panel Bezel */}
+        <Circle
+          x={p.x}
+          y={cy}
+          radius={11}
+          fill="#cbd5e1"
+          stroke={selected ? '#38bdf8' : '#475569'}
+          strokeWidth={selected ? 2 : 1}
+          shadowBlur={5}
+          shadowColor="rgba(0,0,0,0.4)"
+        />
+        <Circle x={p.x} y={cy} radius={8.5} fill="#0f172a" />
+        {/* 3D Epoxy Dome */}
+        <Circle x={p.x} y={cy} radius={7} fill={ledFill} shadowBlur={isHigh ? 10 : 0} shadowColor={ledFill} />
+        <Arc x={p.x - 1.5} y={cy - 1.5} innerRadius={3} outerRadius={5} angle={85} rotation={200} fill="rgba(255,255,255,0.55)" />
+        <Text x={p.x - 7} y={cy - 4.2} width={14} align="center" text={stateChar} fontSize={8} fontStyle="bold" fill="#ffffff" fontFamily="monospace" />
+        <Text x={p.x - 20} y={cy - 20} width={40} align="center" text={label} fontSize={7.5} fontStyle="bold" fill={labelColor} />
+        {renderVisiblePins(comp, selected)}
+      </Group>
+    );
+  }
 
-        {/* Laser-Etched IC Part Number */}
-        <Text x={b.x + 8} y={icBodyY + 4} width={b.w - 22} text={gateName} fontSize={8} fontStyle="bold" fill="#e4e4e7" fontFamily="monospace" letterSpacing={0.5} />
-        <Text x={b.x + 8} y={icBodyY + 14} width={b.w - 22} text={comp.kind.replace('_gate', '').toUpperCase()} fontSize={7} fill="#a1a1aa" fontFamily="monospace" />
+  if (comp.kind === 'logic_bar') {
+    const bw = Math.max(pts[4].x - pts[0].x + 16, 90);
+    const bh = 30;
+    const bx = c.x - bw / 2;
+    const by = c.y - bh - 14;
+    const val = Math.max(0, Math.round(rawReading ?? 0));
+    const vg = pinVoltages?.[`${comp.id}:gnd`] ?? 0;
 
-        {/* Output Logic State Glow Indicator */}
-        <Circle x={b.x + b.w - 8} y={icBodyY + 13} radius={3.5} fill={isHigh ? '#22c55e' : '#27272a'} stroke={isHigh ? '#86efac' : '#3f3f46'} strokeWidth={0.8} shadowBlur={isHigh ? 6 : 0} shadowColor="#22c55e" />
-
-        {/* High-Visibility Pin Contacts & Badges on Top */}
+    return (
+      <Group>
+        {pts.map((p, i) => (
+          <Line key={i} points={[p.x, p.y, p.x, by + bh]} stroke="#cbd5e1" strokeWidth={2.2} />
+        ))}
+        {/* Molded Black Bargraph Array Housing */}
+        <Rect
+          x={bx}
+          y={by}
+          width={bw}
+          height={bh}
+          cornerRadius={3}
+          fill="#18181b"
+          stroke={selected ? '#38bdf8' : '#3f3f46'}
+          strokeWidth={selected ? 2 : 1}
+          shadowBlur={6}
+          shadowColor="rgba(0,0,0,0.42)"
+          shadowOffsetY={2}
+        />
+        <Rect x={bx + 3} y={by + 3} width={bw - 6} height={bh - 6} cornerRadius={2} fill="#090d16" />
+        {[0, 1, 2, 3].map((i) => {
+          const p = pts[i];
+          const v = (pinVoltages?.[`${comp.id}:in${i}`] ?? 0) - vg;
+          const lit = isSimulating && v >= 2.0;
+          return (
+            <Group key={i}>
+              <Rect
+                x={p.x - 5.5}
+                y={by + 6}
+                width={11}
+                height={18}
+                cornerRadius={1.5}
+                fill={lit ? '#22c55e' : '#1e293b'}
+                stroke={lit ? '#86efac' : '#334155'}
+                strokeWidth={0.8}
+                shadowBlur={lit ? 10 : 0}
+                shadowColor="#22c55e"
+              />
+              {lit && <Rect x={p.x - 3} y={by + 8} width={6} height={3} cornerRadius={1} fill="rgba(255,255,255,0.65)" />}
+              <Text
+                x={p.x - 5.5}
+                y={by + 14.5}
+                width={11}
+                align="center"
+                text={lit ? '1' : '0'}
+                fontSize={6.5}
+                fontStyle="bold"
+                fill={lit ? '#ffffff' : '#64748b'}
+                fontFamily="monospace"
+              />
+            </Group>
+          );
+        })}
+        {/* Recessed Hex Readout Window */}
+        <Rect x={pts[4].x - 7} y={by + 6} width={14} height={18} cornerRadius={2} fill="#020617" stroke="#334155" strokeWidth={0.7} />
+        <Text
+          x={pts[4].x - 7}
+          y={by + 10}
+          width={14}
+          align="center"
+          text={isSimulating ? val.toString(16).toUpperCase() : '−'}
+          fontSize={9}
+          fontStyle="bold"
+          fill={isSimulating ? '#ef4444' : '#475569'}
+          fontFamily="monospace"
+        />
         {renderVisiblePins(comp, selected)}
       </Group>
     );
@@ -738,8 +1332,8 @@ export function ComponentSprite({ comp, selected, on, reading, dark, labelColor:
   // ─────────────────────────────────────────────────────────────────────────────
   if (comp.kind === 'seven_seg') {
     const b = bodyRect(pts, 20);
-    const digit = Math.min(9, Math.max(0, Math.floor(Number(reading ?? 0))));
-    const segs = SEGMENT_MAP[digit] ?? [0, 0, 0, 0, 0, 0, 0];
+    const digit = Math.min(9, Math.max(0, Math.floor(Number(rawReading ?? reading ?? 0))));
+    const segs = isSimulating ? (SEGMENT_MAP[digit] ?? [0, 0, 0, 0, 0, 0, 0]) : [0, 0, 0, 0, 0, 0, 0];
     const dw = 14;
     const dh = 24;
     const dx = c.x - dw / 2;
@@ -866,19 +1460,51 @@ export function ComponentSprite({ comp, selected, on, reading, dark, labelColor:
   // 15. Clock Source & Ground
   // ─────────────────────────────────────────────────────────────────────────────
   if (comp.kind === 'clock') {
-    const b = bodyRect(pts, 18);
-    const clkY = b.y - 14;
+    const b = bodyRect(pts, 22);
+    const clkY = b.y - 16;
+    const clkW = Math.max(b.w, 52);
+    const clkX = c.x - clkW / 2;
+    const clkHigh = Boolean(on) && Boolean(isSimulating);
+
     return (
       <Group>
         {pts.map((p, i) => (
-          <Line key={i} points={[p.x, p.y, p.x, clkY + 28]} stroke="#cbd5e1" strokeWidth={2.2} lineCap="round" />
+          <Line key={i} points={[p.x, p.y, p.x, clkY + 32]} stroke="#cbd5e1" strokeWidth={2.2} lineCap="round" />
         ))}
-        <Rect x={b.x} y={clkY} width={Math.max(b.w, 44)} height={28} cornerRadius={5} fill="#312e81" stroke={sel} strokeWidth={selected ? 2 : 1} />
-        <Text x={b.x} y={clkY + 4} width={Math.max(b.w, 44)} align="center" text="PULSE GEN" fontSize={6.5} fontStyle="bold" fill="#c7d2fe" />
-        <Line points={[b.x + 10, clkY + 20, b.x + 16, clkY + 20, b.x + 16, clkY + 14, b.x + 24, clkY + 14, b.x + 24, clkY + 20, b.x + 30, clkY + 20]} stroke="#38bdf8" strokeWidth={1.8} lineCap="round" lineJoin="round" />
-        <Text x={b.x} y={clkY + 22} width={Math.max(b.w, 44)} align="center" text="5V CLK" fontSize={6.5} fill="#a5b4fc" />
+        {/* Indigo/Blue Clock Generator PCB */}
+        <Rect
+          x={clkX}
+          y={clkY}
+          width={clkW}
+          height={32}
+          cornerRadius={4}
+          fill="#1e1b4b"
+          stroke={selected ? '#38bdf8' : '#4338ca'}
+          strokeWidth={selected ? 2 : 1}
+          shadowBlur={6}
+          shadowColor="rgba(0,0,0,0.38)"
+          shadowOffsetY={2}
+        />
+        {/* NE555 8-Pin Timer IC */}
+        <Rect x={clkX + 6} y={clkY + 6} width={16} height={11} cornerRadius={1.5} fill="#18181b" stroke="#3f3f46" strokeWidth={0.6} />
+        <Text x={clkX + 6} y={clkY + 9} width={16} align="center" text="555" fontSize={5.5} fill="#a1a1aa" fontFamily="monospace" />
+        {/* Silver HC-49 Crystal Oscillator */}
+        <Rect x={clkX + 26} y={clkY + 5} width={12} height={6} cornerRadius={3} fill="#cbd5e1" stroke="#64748b" strokeWidth={0.6} />
+        {/* Blinking Cyan CLK LED */}
+        <Circle
+          x={clkX + clkW - 7}
+          y={clkY + 8}
+          radius={2.8}
+          fill={clkHigh ? '#38bdf8' : '#1e293b'}
+          stroke="#64748b"
+          strokeWidth={0.6}
+          shadowBlur={clkHigh ? 8 : 0}
+          shadowColor="#38bdf8"
+        />
+        {/* Square Wave Trace & Label */}
+        <Line points={[clkX + 8, clkY + 25, clkX + 14, clkY + 25, clkX + 14, clkY + 20, clkX + 22, clkY + 20, clkX + 22, clkY + 25, clkX + 28, clkY + 25]} stroke="#38bdf8" strokeWidth={1.6} lineCap="round" lineJoin="round" />
+        <Text x={clkX + 30} y={clkY + 20} width={22} text={`${comp.props.frequency ?? 1}Hz`} fontSize={6.5} fontStyle="bold" fill="#c7d2fe" fontFamily="monospace" />
 
-        {/* High-Visibility Pin Contacts & Badges on Top */}
         {renderVisiblePins(comp, selected)}
       </Group>
     );

@@ -1,3 +1,4 @@
+import { isDip14Ic } from '../data/componentDefs';
 import type { Circuit, ComponentResult, PlacedComponent, SimulationResult, TransientOptions, WireCurrent } from '../types';
 import { buildNets, pinNodeOf, type Netlist } from './nets';
 import { solveReal } from './solveLinear';
@@ -25,6 +26,18 @@ interface VsStamp {
 
 const GMIN_OPEN = GOPEN;
 
+const IC_OUTPUT_PINS: Record<string, string[]> = {
+  and_gate: ['1y', '2y', '3y', '4y'],
+  or_gate: ['1y', '2y', '3y', '4y'],
+  nand_gate: ['1y', '2y', '3y', '4y'],
+  nor_gate: ['1y', '2y', '3y', '4y'],
+  xor_gate: ['1y', '2y', '3y', '4y'],
+  not_gate: ['1y', '2y', '3y', '4y', '5y', '6y'],
+  mux: ['1y', '2y'],
+  decoder: ['y0', 'y1', 'y2', 'y3', 'y0n', 'y1n', 'y2n', 'y3n'],
+  flip_flop: ['1q', '1qbar', '2q', '2qbar'],
+};
+
 function pickGround(circuit: Circuit, nets: Netlist): string | null {
   for (const c of circuit.components) {
     if (c.kind === 'ground') {
@@ -38,6 +51,18 @@ function pickGround(circuit: Circuit, nets: Netlist): string | null {
       if (n) return n;
     }
   }
+  for (const c of circuit.components) {
+    if (c.kind === 'power_5v' || c.kind === 'arduino' || c.kind === 'clock' || c.kind === 'logic_bar') {
+      const n = pinNodeOf(nets, c, 'gnd');
+      if (n) return n;
+    }
+  }
+  for (const c of circuit.components) {
+    if (isDip14Ic(c.kind)) {
+      const n = pinNodeOf(nets, c, 'gnd');
+      if (n) return n;
+    }
+  }
   return nets.nodes[0] ?? null;
 }
 
@@ -45,14 +70,38 @@ function diodeOn(comp: PlacedComponent, onSet: Set<string>): boolean {
   return onSet.has(comp.id);
 }
 
-function collectVoltageSources(circuit: Circuit, nets: Netlist, onSet: Set<string>): VsStamp[] {
+function clockIsHigh(c: PlacedComponent, transient?: TransientOptions): boolean {
+  if (c.props.mode === 'manual') {
+    return Boolean(c.props.high);
+  }
+  const freq = Math.max(0.1, num(c.props.frequency, 1));
+  const t = transient?.time ?? 0;
+  const period = 1 / freq;
+  const phase = (t % period) / period;
+  return phase < 0.5;
+}
+
+function collectVoltageSources(
+  circuit: Circuit,
+  nets: Netlist,
+  onSet: Set<string>,
+  transient?: TransientOptions,
+): VsStamp[] {
   const list: VsStamp[] = [];
   for (const c of circuit.components) {
     if (c.kind === 'battery') {
       const pos = pinNodeOf(nets, c, '+');
       const neg = pinNodeOf(nets, c, '-');
       if (!pos || !neg || pos === neg) continue;
-      list.push({ id: c.id, pos, neg, voltage: num(c.props.voltage, 9), seriesR: 0.05 });
+      list.push({ id: c.id, pos, neg, voltage: clamp(num(c.props.voltage, 9), 0, 220), seriesR: 0.05 });
+    }
+    if (c.kind === 'power_5v') {
+      const enabled = c.props.enabled === undefined ? true : Boolean(c.props.enabled);
+      const pos = pinNodeOf(nets, c, 'vcc');
+      const neg = pinNodeOf(nets, c, 'gnd') || '0';
+      if (enabled && pos && pos !== neg) {
+        list.push({ id: c.id, pos, neg, voltage: clamp(num(c.props.voltage, 5), 0, 220), seriesR: 0.05 });
+      }
     }
     if ((c.kind === 'led' || c.kind === 'diode') && diodeOn(c, onSet)) {
       const pos = pinNodeOf(nets, c, '+');
@@ -66,46 +115,55 @@ function collectVoltageSources(circuit: Circuit, nets: Netlist, onSet: Set<strin
         list.push({ id: c.id, pos, neg, voltage: vf, seriesR: DIODE_RON });
       }
     }
-    if (['and_gate', 'or_gate', 'not_gate', 'nand_gate', 'nor_gate', 'xor_gate'].includes(c.kind)) {
+    if (isDip14Ic(c.kind) && onSet.has(`${c.id}:pwr`)) {
+      const gnd = pinNodeOf(nets, c, 'gnd') || '0';
+      const outPins = IC_OUTPUT_PINS[c.kind] ?? [];
+      for (const pinId of outPins) {
+        const out = pinNodeOf(nets, c, pinId);
+        if (out && out !== gnd) {
+          const isHigh = onSet.has(`${c.id}:out:${pinId}`);
+          list.push({ id: `${c.id}:${pinId}`, pos: out, neg: gnd, voltage: isHigh ? 5 : 0, seriesR: 50 });
+        }
+      }
+    }
+    if (c.kind === 'logic_input') {
       const out = pinNodeOf(nets, c, 'out');
       if (out) {
-        const isHigh = onSet.has(`${c.id}:high`);
-        list.push({ id: c.id, pos: out, neg: '0', voltage: isHigh ? 5 : 0, seriesR: 50 });
+        list.push({ id: c.id, pos: out, neg: '0', voltage: c.props.high ? 5 : 0, seriesR: 25 });
+      }
+    }
+    if (c.kind === 'dip_switch') {
+      for (let i = 0; i < 4; i++) {
+        const out = pinNodeOf(nets, c, `d${i}`);
+        if (out) {
+          const high = Boolean(c.props[`b${i}`]);
+          list.push({ id: `${c.id}:d${i}`, pos: out, neg: '0', voltage: high ? 5 : 0, seriesR: 25 });
+        }
       }
     }
     if (c.kind === 'clock') {
       const out = pinNodeOf(nets, c, 'out');
       const gnd = pinNodeOf(nets, c, 'gnd') || '0';
-      if (out) list.push({ id: c.id, pos: out, neg: gnd, voltage: 5, seriesR: 10 });
+      if (out && out !== gnd) {
+        const high = clockIsHigh(c, transient);
+        const vAmp = num(c.props.voltage, 5);
+        list.push({ id: c.id, pos: out, neg: gnd, voltage: high ? vAmp : 0, seriesR: 10 });
+      }
     }
     if (c.kind === 'arduino') {
       const p5v = pinNodeOf(nets, c, '5v');
       const gnd = pinNodeOf(nets, c, 'gnd') || '0';
       const d13 = pinNodeOf(nets, c, 'd13');
-      if (p5v) list.push({ id: `${c.id}:5v`, pos: p5v, neg: gnd, voltage: 5, seriesR: 2 });
-      if (d13) list.push({ id: `${c.id}:d13`, pos: d13, neg: gnd, voltage: 5, seriesR: 30 });
+      if (p5v && p5v !== gnd) list.push({ id: `${c.id}:5v`, pos: p5v, neg: gnd, voltage: 5, seriesR: 2 });
+      if (d13 && d13 !== gnd) list.push({ id: `${c.id}:d13`, pos: d13, neg: gnd, voltage: 5, seriesR: 30 });
     }
     if (c.kind === 'ir_sensor') {
       const out = pinNodeOf(nets, c, 'out');
       const gnd = pinNodeOf(nets, c, 'gnd') || '0';
-      if (out) {
+      if (out && out !== gnd) {
         const det = Boolean(c.props.detected);
         list.push({ id: c.id, pos: out, neg: gnd, voltage: det ? 0 : 5, seriesR: 50 });
       }
-    }
-    if (c.kind === 'mux') {
-      const out = pinNodeOf(nets, c, 'out');
-      if (out) {
-        const isHigh = onSet.has(`${c.id}:high`);
-        list.push({ id: c.id, pos: out, neg: '0', voltage: isHigh ? 5 : 0, seriesR: 50 });
-      }
-    }
-    if (c.kind === 'flip_flop') {
-      const q = pinNodeOf(nets, c, 'q');
-      const qbar = pinNodeOf(nets, c, 'qbar');
-      const isHigh = onSet.has(`${c.id}:high`);
-      if (q) list.push({ id: `${c.id}:q`, pos: q, neg: '0', voltage: isHigh ? 5 : 0, seriesR: 50 });
-      if (qbar) list.push({ id: `${c.id}:qbar`, pos: qbar, neg: '0', voltage: isHigh ? 0 : 5, seriesR: 50 });
     }
   }
   return list;
@@ -202,6 +260,22 @@ function stampPassives(
         const node = pinNodeOf(nets, c, pin);
         if (node) mna.addConductance(node, gnd, 1 / 330);
       }
+    } else if (c.kind === 'logic_probe') {
+      const node = pinNodeOf(nets, c, 'in');
+      if (node) mna.addConductance(node, '0', 1 / 100000);
+    } else if (c.kind === 'logic_bar') {
+      const gnd = pinNodeOf(nets, c, 'gnd') || '0';
+      for (const pin of ['in0', 'in1', 'in2', 'in3']) {
+        const node = pinNodeOf(nets, c, pin);
+        if (node && node !== gnd) mna.addConductance(node, gnd, 1 / 100000);
+      }
+    } else if (isDip14Ic(c.kind)) {
+      const vcc = pinNodeOf(nets, c, 'vcc');
+      const gnd = pinNodeOf(nets, c, 'gnd');
+      // Quiescent supply load (2kOhm) so disconnecting VCC or GND cleanly unpowers the IC
+      if (vcc && gnd && vcc !== gnd) {
+        mna.addConductance(vcc, gnd, 1 / 2000);
+      }
     }
   }
 }
@@ -232,7 +306,7 @@ function solveLinearOnce(circuit: Circuit, onSet: Set<string>, transient?: Trans
     return { ok: false, error: 'No ground reference found.', getV: emptyGet, vsCurrent: new Map(), ground: '', nets };
   }
 
-  const vs = collectVoltageSources(circuit, nets, onSet);
+  const vs = collectVoltageSources(circuit, nets, onSet, transient);
   const unknown = nets.nodes.filter((n) => n !== ground);
   const mna = new MnaMatrix(unknown, vs.length, ground);
   stampPassives(mna, circuit, nets, onSet, transient);
@@ -268,7 +342,129 @@ function solveLinearOnce(circuit: Circuit, onSet: Set<string>, transient?: Trans
   return { ok: true, getV, vsCurrent, ground, nets };
 }
 
-function nextDiodeState(circuit: Circuit, lin: LinearSolve, onSet: Set<string>): Set<string> {
+function evaluateDip14Ic(
+  c: PlacedComponent,
+  lin: LinearSolve,
+  transient?: TransientOptions,
+): { powered: boolean; vSup: number; highPins: string[] } {
+  const vccNode = pinNodeOf(lin.nets, c, 'vcc');
+  const gndNode = pinNodeOf(lin.nets, c, 'gnd');
+  const vVcc = lin.getV(vccNode);
+  const vGnd = lin.getV(gndNode);
+  const vSup = vVcc - vGnd;
+  const powered = Boolean(vccNode && gndNode && vccNode !== gndNode && vSup >= 2.5);
+
+  if (!powered) {
+    return { powered: false, vSup, highPins: [] };
+  }
+
+  const isWired = (pinId: string): boolean => {
+    const n = pinNodeOf(lin.nets, c, pinId);
+    if (!n) return false;
+    return (lin.nets.nodeTouchCount.get(n) ?? 0) > 1;
+  };
+
+  const hi = (pinId: string): boolean => {
+    const n = pinNodeOf(lin.nets, c, pinId);
+    return n ? lin.getV(n) - vGnd >= 2.0 : false;
+  };
+
+  const highPins: string[] = [];
+
+  if (c.kind === 'and_gate' || c.kind === 'or_gate' || c.kind === 'nand_gate' || c.kind === 'nor_gate' || c.kind === 'xor_gate') {
+    for (const g of ['1', '2', '3', '4']) {
+      const a = hi(`${g}a`);
+      const b = hi(`${g}b`);
+      let y = false;
+      if (c.kind === 'and_gate') y = a && b;
+      else if (c.kind === 'or_gate') y = a || b;
+      else if (c.kind === 'nand_gate') y = !(a && b);
+      else if (c.kind === 'nor_gate') y = !(a || b);
+      else if (c.kind === 'xor_gate') y = a !== b;
+      if (y) highPins.push(`${g}y`);
+    }
+  } else if (c.kind === 'not_gate') {
+    for (const g of ['1', '2', '3', '4', '5', '6']) {
+      if (!hi(`${g}a`)) highPins.push(`${g}y`);
+    }
+  } else if (c.kind === 'mux') {
+    for (const ch of ['1', '2']) {
+      const enabled = isWired(`${ch}g`) ? !hi(`${ch}g`) : true;
+      const sel = hi(`${ch}s`);
+      const d0 = hi(`${ch}d0`);
+      const d1 = hi(`${ch}d1`);
+      if (enabled && (sel ? d1 : d0)) {
+        highPins.push(`${ch}y`);
+      }
+    }
+  } else if (c.kind === 'decoder') {
+    const en = isWired('en') ? hi('en') : true;
+    const a0 = hi('a0') ? 1 : 0;
+    const a1 = hi('a1') ? 1 : 0;
+    const idx = a0 + a1 * 2;
+    for (let k = 0; k < 4; k++) {
+      const active = en && idx === k;
+      if (active) highPins.push(`y${k}`);
+      if (!active) highPins.push(`y${k}n`);
+    }
+  } else if (c.kind === 'flip_flop') {
+    const mem = transient?.ffMemory[c.id] ?? { q1: false, prevClk1: false, q2: false, prevClk2: false };
+    // Channel 1
+    const clr1 = isWired('1clr') ? hi('1clr') : true;
+    const pre1 = isWired('1pre') ? hi('1pre') : true;
+    const clk1 = hi('1clk');
+    const d1 = hi('1d');
+    let q1 = mem.q1;
+    let q1bar = !q1;
+    if (!clr1 && !pre1) {
+      q1 = true;
+      q1bar = true;
+    } else if (!clr1) {
+      q1 = false;
+      q1bar = true;
+    } else if (!pre1) {
+      q1 = true;
+      q1bar = false;
+    } else {
+      if (!mem.prevClk1 && clk1) q1 = d1;
+      q1bar = !q1;
+    }
+    if (q1) highPins.push('1q');
+    if (q1bar) highPins.push('1qbar');
+
+    // Channel 2
+    const clr2 = isWired('2clr') ? hi('2clr') : true;
+    const pre2 = isWired('2pre') ? hi('2pre') : true;
+    const clk2 = hi('2clk');
+    const d2 = hi('2d');
+    let q2 = mem.q2;
+    let q2bar = !q2;
+    if (!clr2 && !pre2) {
+      q2 = true;
+      q2bar = true;
+    } else if (!clr2) {
+      q2 = false;
+      q2bar = true;
+    } else if (!pre2) {
+      q2 = true;
+      q2bar = false;
+    } else {
+      if (!mem.prevClk2 && clk2) q2 = d2;
+      q2bar = !q2;
+    }
+    if (q2) highPins.push('2q');
+    if (q2bar) highPins.push('2qbar');
+  }
+
+  return { powered: true, vSup, highPins };
+}
+
+function nextDiodeState(
+  circuit: Circuit,
+  lin: LinearSolve,
+  onSet: Set<string>,
+  transient?: TransientOptions,
+): Set<string> {
   const next = new Set<string>();
   for (const c of circuit.components) {
     if (c.kind !== 'led' && c.kind !== 'diode') continue;
@@ -301,28 +497,16 @@ function nextDiodeState(circuit: Circuit, lin: LinearSolve, onSet: Set<string>):
       }
     }
   }
+
   for (const c of circuit.components) {
-    if (['and_gate', 'or_gate', 'not_gate', 'nand_gate', 'nor_gate', 'xor_gate'].includes(c.kind)) {
-      const in1 = pinNodeOf(lin.nets, c, 'in1') || pinNodeOf(lin.nets, c, 'in');
-      const in2 = pinNodeOf(lin.nets, c, 'in2');
-      const a = in1 ? lin.getV(in1) >= 2.0 : false;
-      const b = in2 ? lin.getV(in2) >= 2.0 : false;
-      let high = false;
-      if (c.kind === 'and_gate') high = a && b;
-      else if (c.kind === 'or_gate') high = a || b;
-      else if (c.kind === 'not_gate') high = !a;
-      else if (c.kind === 'nand_gate') high = !(a && b);
-      else if (c.kind === 'nor_gate') high = !(a || b);
-      else if (c.kind === 'xor_gate') high = (a || b) && !(a && b);
-      if (high) next.add(`${c.id}:high`);
-    } else if (c.kind === 'mux') {
-      const s = lin.getV(pinNodeOf(lin.nets, c, 's')) >= 2.0;
-      const d0 = lin.getV(pinNodeOf(lin.nets, c, 'd0')) >= 2.0;
-      const d1 = lin.getV(pinNodeOf(lin.nets, c, 'd1')) >= 2.0;
-      if (s ? d1 : d0) next.add(`${c.id}:high`);
-    } else if (c.kind === 'flip_flop') {
-      const d = lin.getV(pinNodeOf(lin.nets, c, 'd')) >= 2.0;
-      if (d) next.add(`${c.id}:high`);
+    if (isDip14Ic(c.kind)) {
+      const ev = evaluateDip14Ic(c, lin, transient);
+      if (ev.powered) {
+        next.add(`${c.id}:pwr`);
+        for (const p of ev.highPins) {
+          next.add(`${c.id}:out:${p}`);
+        }
+      }
     }
   }
   return next;
@@ -342,7 +526,12 @@ function twoPinCurrent(c: PlacedComponent, lin: LinearSolve): { v: number; i: nu
   return { v, i: 0 };
 }
 
-function extractResults(circuit: Circuit, lin: LinearSolve, onSet: Set<string>, transient?: TransientOptions): SimulationResult {
+function extractResults(
+  circuit: Circuit,
+  lin: LinearSolve,
+  onSet: Set<string>,
+  transient?: TransientOptions,
+): SimulationResult {
   const warnings: string[] = [];
   const nodeVoltages = lin.nets.nodes.map((nodeId) => ({ nodeId, voltage: lin.getV(nodeId) }));
 
@@ -395,7 +584,7 @@ function extractResults(circuit: Circuit, lin: LinearSolve, onSet: Set<string>, 
       const va = lin.getV(pinNodeOf(lin.nets, c, 'a'));
       const vb = lin.getV(pinNodeOf(lin.nets, c, 'b'));
       voltage = va - vb;
-      current = Boolean(c.props.closed) ? voltage * GSHORT : voltage * GMIN_OPEN;
+      current = c.props.closed ? voltage * GSHORT : voltage * GMIN_OPEN;
     } else if (c.kind === 'capacitor') {
       const va = lin.getV(pinNodeOf(lin.nets, c, '+'));
       const vb = lin.getV(pinNodeOf(lin.nets, c, '-'));
@@ -421,8 +610,13 @@ function extractResults(circuit: Circuit, lin: LinearSolve, onSet: Set<string>, 
         current = voltage * GSHORT;
       }
     } else if (c.kind === 'battery') {
-      voltage = num(c.props.voltage, 9);
+      voltage = clamp(num(c.props.voltage, 9), 0, 220);
       current = lin.vsCurrent.get(c.id) ?? 0;
+    } else if (c.kind === 'power_5v') {
+      const enabled = c.props.enabled === undefined ? true : Boolean(c.props.enabled);
+      on = enabled;
+      voltage = enabled ? clamp(num(c.props.voltage, 5), 0, 220) : 0;
+      current = enabled ? (lin.vsCurrent.get(c.id) ?? 0) : 0;
     } else if (c.kind === 'led' || c.kind === 'diode') {
       const va = lin.getV(pinNodeOf(lin.nets, c, '+'));
       const vb = lin.getV(pinNodeOf(lin.nets, c, '-'));
@@ -467,11 +661,59 @@ function extractResults(circuit: Circuit, lin: LinearSolve, onSet: Set<string>, 
     } else if (c.kind === 'ground') {
       voltage = 0;
       current = 0;
-    } else if (['and_gate', 'or_gate', 'not_gate', 'nand_gate', 'nor_gate', 'xor_gate', 'mux', 'flip_flop'].includes(c.kind)) {
-      on = onSet.has(`${c.id}:high`);
-      voltage = on ? 5.0 : 0.0;
-      current = 0.005;
-      reading = on ? 1 : 0;
+    } else if (isDip14Ic(c.kind)) {
+      const vVcc = lin.getV(pinNodeOf(lin.nets, c, 'vcc'));
+      const vGnd = lin.getV(pinNodeOf(lin.nets, c, 'gnd'));
+      const vSup = vVcc - vGnd;
+      const powered = onSet.has(`${c.id}:pwr`);
+      on = powered;
+      voltage = vSup;
+      current = powered ? Math.max(0.002, vSup / 2000) : 0;
+      const outPins = IC_OUTPUT_PINS[c.kind] ?? [];
+      const firstOut = outPins[0];
+      reading = powered && firstOut && onSet.has(`${c.id}:out:${firstOut}`) ? 1 : 0;
+      if (!powered) {
+        warnings.push(`${String(c.props.label ?? c.kind)} is unpowered — connect Pin 14 (VCC) to +5V and Pin 7 (GND) to 0V.`);
+      } else if (vSup > 6.5) {
+        warnings.push(`${String(c.props.label ?? c.kind)} supply (${vSup.toFixed(1)}V) exceeds 5V TTL rating!`);
+      }
+    } else if (c.kind === 'logic_input') {
+      const high = Boolean(c.props.high);
+      on = high;
+      voltage = high ? 5.0 : 0.0;
+      current = Math.abs(lin.vsCurrent.get(c.id) ?? 0);
+      reading = high ? 1 : 0;
+    } else if (c.kind === 'dip_switch') {
+      let val = 0;
+      let totalI = 0;
+      for (let i = 0; i < 4; i++) {
+        if (c.props[`b${i}`]) val += 1 << i;
+        totalI += Math.abs(lin.vsCurrent.get(`${c.id}:d${i}`) ?? 0);
+      }
+      on = val > 0;
+      voltage = 5.0;
+      current = totalI;
+      reading = val;
+    } else if (c.kind === 'logic_probe') {
+      const v = lin.getV(pinNodeOf(lin.nets, c, 'in'));
+      const wired = (lin.nets.nodeTouchCount.get(pinNodeOf(lin.nets, c, 'in') ?? '') ?? 0) > 1;
+      voltage = v;
+      current = v / 100000;
+      on = wired && v >= 2.0;
+      reading = wired ? (v >= 2.0 ? 1 : v <= 0.8 ? 0 : -1) : -1;
+    } else if (c.kind === 'logic_bar') {
+      const vg = lin.getV(pinNodeOf(lin.nets, c, 'gnd'));
+      let val = 0;
+      let iSum = 0;
+      for (let i = 0; i < 4; i++) {
+        const v = lin.getV(pinNodeOf(lin.nets, c, `in${i}`)) - vg;
+        if (v >= 2.0) val += 1 << i;
+        iSum += Math.abs(v) / 100000;
+      }
+      voltage = 5.0;
+      current = iSum;
+      on = val > 0;
+      reading = val;
     } else if (c.kind === 'seven_seg') {
       const va = lin.getV(pinNodeOf(lin.nets, c, 'a')) >= 2.0 ? 1 : 0;
       const vb = lin.getV(pinNodeOf(lin.nets, c, 'b')) >= 2.0 ? 1 : 0;
@@ -479,7 +721,7 @@ function extractResults(circuit: Circuit, lin: LinearSolve, onSet: Set<string>, 
       const vd = lin.getV(pinNodeOf(lin.nets, c, 'd')) >= 2.0 ? 1 : 0;
       const val = va + vb * 2 + vc * 4 + vd * 8;
       reading = val;
-      on = (va + vb + vc + vd) > 0;
+      on = va + vb + vc + vd > 0;
       voltage = 5.0;
       current = 0.015 * (va + vb + vc + vd);
     } else if (c.kind === 'arduino') {
@@ -492,9 +734,11 @@ function extractResults(circuit: Circuit, lin: LinearSolve, onSet: Set<string>, 
       current = 0.01;
       reading = on ? 0 : 1;
     } else if (c.kind === 'clock') {
-      voltage = 5.0;
-      current = 0.01;
-      on = true;
+      const high = clockIsHigh(c, transient);
+      voltage = high ? num(c.props.voltage, 5) : 0;
+      current = Math.abs(lin.vsCurrent.get(c.id) ?? 0);
+      on = high;
+      reading = high ? 1 : 0;
     } else {
       const t = twoPinCurrent(c, lin);
       voltage = t.v;
@@ -522,7 +766,7 @@ function extractResults(circuit: Circuit, lin: LinearSolve, onSet: Set<string>, 
 }
 
 /**
- * DC operating point. If `transient` is set, capacitors/inductors use companion models.
+ * DC operating point. If `transient` is set, capacitors/inductors/clocks/FFs use transient state.
  */
 export function solveDc(circuit: Circuit, transient?: TransientOptions): SimulationResult {
   let onSet = new Set<string>();
@@ -540,7 +784,7 @@ export function solveDc(circuit: Circuit, transient?: TransientOptions): Simulat
   }
 
   for (let iter = 0; iter < 16; iter++) {
-    const next = nextDiodeState(circuit, lin, onSet);
+    const next = nextDiodeState(circuit, lin, onSet, transient);
     if (sameSet(next, onSet)) break;
     onSet = next;
     lin = solveLinearOnce(circuit, onSet, transient);

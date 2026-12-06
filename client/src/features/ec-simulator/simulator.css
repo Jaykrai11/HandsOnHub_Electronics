@@ -11,11 +11,13 @@
 [data-theme="light"] {
   --ecs-bg:               #f0f4f8;
   --ecs-surface:          #ffffff;
+  --ecs-surface-1:        #ffffff;
   --ecs-surface-2:        #f7f9fc;
   --ecs-surface-3:        #eef2f7;
   --ecs-border:           rgba(0,0,0,0.08);
   --ecs-border-strong:    rgba(0,0,0,0.15);
   --ecs-text:             #1a202c;
+  --ecs-text-1:           #1a202c;
   --ecs-text-2:           #4a5568;
   --ecs-text-3:           #718096;
   --ecs-accent:           #6366f1;
@@ -42,11 +44,13 @@
 .ecs-root.dark {
   --ecs-bg:               #0d1117;
   --ecs-surface:          #161b22;
+  --ecs-surface-1:        #161b22;
   --ecs-surface-2:        #1c2230;
   --ecs-surface-3:        #21283a;
   --ecs-border:           rgba(255,255,255,0.07);
   --ecs-border-strong:    rgba(255,255,255,0.14);
   --ecs-text:             #e6edf3;
+  --ecs-text-1:           #e6edf3;
   --ecs-text-2:           #8b949e;
   --ecs-text-3:           #6e7681;
   --ecs-accent:           #818cf8;
@@ -96,23 +100,18 @@
 .ecs-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 52px;
-  padding: 0 16px;
+  gap: 6px;
+  min-height: 48px;
+  height: auto;
+  padding: 5px 12px;
   background: var(--ecs-toolbar-bg);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--ecs-border);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   z-index: 100;
   flex-shrink: 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.ecs-toolbar::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .ecs-brand {
@@ -160,10 +159,11 @@
 .ecs-toolbar-groups {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: 1;
-  flex-wrap: nowrap;
+  gap: 5px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   min-width: 0;
+  overflow: visible;
 }
 
 .ecs-toolbar-right {
@@ -172,6 +172,30 @@
   gap: 6px;
   margin-left: auto;
   flex-shrink: 0;
+}
+
+.ecs-sel-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ecs-text-2);
+  white-space: nowrap;
+}
+
+.ecs-theme-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--ecs-border);
+  background: var(--ecs-surface-2);
+  color: var(--ecs-text-2);
+}
+
+.ecs-theme-btn:hover {
+  border-color: var(--ecs-accent);
+  color: var(--ecs-accent);
+  background: var(--ecs-accent-light);
 }
 
 .ecs-toolbar-group {
@@ -212,11 +236,11 @@
   background: transparent;
   color: var(--ecs-text);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   outline: none;
-  max-width: 175px;
+  max-width: 135px;
 }
 
 .ecs-example-select-input option {
@@ -229,13 +253,13 @@
 .ecs-wire-colors {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
+  gap: 3px;
+  padding: 3px 5px;
 }
 
 .ecs-wire-color-swatch {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.45);
   cursor: pointer;
@@ -259,11 +283,11 @@
 .ecs-sim-toggle-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 7px;
-  font-size: 12px;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
   font-weight: 600;
   border: none;
   cursor: pointer;
@@ -322,23 +346,28 @@
 .ecs-tool-btn {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
+  gap: 4px;
+  padding: 4px 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ecs-text-2);
   cursor: pointer;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   transition: all 0.15s ease;
   white-space: nowrap;
 }
 
-.ecs-tool-btn:hover {
+.ecs-tool-btn:hover:not(:disabled) {
   background: var(--ecs-accent-light);
   color: var(--ecs-accent);
+}
+
+.ecs-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .ecs-tool-btn.active {
@@ -348,8 +377,8 @@
 }
 
 .ecs-tool-btn.icon-only {
-  padding: 6px 7px;
-  min-width: 30px;
+  padding: 4px 6px;
+  min-width: 26px;
   justify-content: center;
 }
 
@@ -1581,7 +1610,7 @@
   .ecs-toolbar {
     padding: 6px 10px;
     gap: 6px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .ecs-brand {
@@ -1601,15 +1630,9 @@
   }
 
   .ecs-toolbar-groups {
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    flex-wrap: wrap;
+    overflow: visible;
     padding-bottom: 1px;
-  }
-
-  .ecs-toolbar-groups::-webkit-scrollbar {
-    display: none;
   }
 
   .ecs-tool-label {
@@ -1828,15 +1851,17 @@
 .ecs-log-toggle-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
   font-weight: 600;
   border-radius: 6px;
   border: 1px solid var(--ecs-border);
   background: var(--ecs-surface-2);
   color: var(--ecs-text-1);
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
   user-select: none;
 }
@@ -2721,6 +2746,665 @@ body.ecs-resizing * {
 @media (max-width: 768px) {
   .ecs-splitter {
     display: none;
+  }
+}
+
+/* ─── Digital IC Trainer Kit Deck (Realistic Brushed-Aluminum Bench Faceplate) ─── */
+
+.ecs-dtk-dock {
+  position: relative;
+  width: 100%;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #1a202c 0%, #0f141e 100%);
+  border-top: 2px solid #334155;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 -4px 16px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+  max-height: 154px;
+  overflow: hidden;
+  color: #e2e8f0;
+}
+
+.ecs-dtk-dock.is-min {
+  max-height: 36px;
+}
+
+.ecs-dtk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: linear-gradient(180deg, #232b3a 0%, #171d28 100%);
+  border-bottom: 1px solid #090d16;
+  min-height: 35px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ecs-dtk-head::-webkit-scrollbar {
+  display: none;
+}
+
+.ecs-dtk-screw {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #cbd5e1, #475569 70%, #1e293b);
+  border: 1px solid #090d16;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.ecs-dtk-screw::after {
+  content: '';
+  position: absolute;
+  top: 3.5px;
+  left: 1px;
+  right: 1px;
+  height: 1px;
+  background: #0f172a;
+  transform: rotate(-30deg);
+}
+
+.ecs-dtk-mains-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #334155;
+  border: 1px solid #090d16;
+  flex-shrink: 0;
+}
+
+.ecs-dtk-mains-led.on {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e, inset 0 1px 2px rgba(255, 255, 255, 0.7);
+}
+
+.ecs-dtk-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ecs-dtk-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+}
+
+.ecs-dtk-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #090d16;
+  color: #38bdf8;
+  border: 1px solid #334155;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+}
+
+.ecs-dtk-quick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  flex-shrink: 0;
+}
+
+.ecs-dtk-part-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 5px;
+  border: 1px solid #334155;
+  background: linear-gradient(180deg, #273043 0%, #1c2331 100%);
+  color: #cbd5e1;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.14s ease;
+}
+
+.ecs-dtk-part-btn:hover {
+  border-color: #38bdf8;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.ecs-dtk-part-btn.active {
+  background: linear-gradient(180deg, #4f46e5 0%, #4338ca 100%);
+  border-color: #818cf8;
+  color: #ffffff;
+}
+
+.ecs-dtk-part-btn.role-pwr:not(.active) {
+  border-bottom: 2px solid #ef4444;
+}
+
+.ecs-dtk-part-btn.role-in:not(.active) {
+  border-bottom: 2px solid #22c55e;
+}
+
+.ecs-dtk-part-btn.role-out:not(.active) {
+  border-bottom: 2px solid #06b6d4;
+}
+
+.ecs-dtk-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.ecs-dtk-icon-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.ecs-dtk-icon-btn:hover {
+  color: #ffffff;
+  border-color: #64748b;
+}
+
+.ecs-dtk-body {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1.15fr;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  overflow-y: auto;
+  max-height: 118px;
+}
+
+.ecs-dtk-bay {
+  background: #0b0f17;
+  border: 1px solid #263042;
+  border-radius: 6px;
+  padding: 5px 8px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ecs-dtk-bay-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  font-family: 'JetBrains Mono', monospace;
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 3px;
+}
+
+.ecs-dtk-bay-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ecs-dtk-empty {
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.ecs-dtk-hw-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #141a26;
+  border: 1px solid #263042;
+  cursor: pointer;
+  min-width: 52px;
+}
+
+.ecs-dtk-hw-unit:hover {
+  border-color: #38bdf8;
+}
+
+.ecs-dtk-silk {
+  font-size: 9px;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+}
+
+/* Jewel Pilot LEDs */
+.ecs-dtk-jewel-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid #090d16;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.55);
+}
+
+.ecs-dtk-jewel-led.sm {
+  width: 7px;
+  height: 7px;
+}
+
+.ecs-dtk-jewel-led.green {
+  background: radial-gradient(circle at 35% 35%, #86efac, #16a34a 70%);
+  box-shadow: 0 0 8px #22c55e, inset 0 1px 2px rgba(255, 255, 255, 0.7);
+}
+
+.ecs-dtk-jewel-led.red {
+  background: radial-gradient(circle at 35% 35%, #fca5a5, #dc2626 70%);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+.ecs-dtk-jewel-led.amber {
+  background: radial-gradient(circle at 35% 35%, #fde68a, #d97706 70%);
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.5);
+}
+
+.ecs-dtk-jewel-led.cyan {
+  background: radial-gradient(circle at 35% 35%, #bae6fd, #0284c7 70%);
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.ecs-dtk-jewel-led.off {
+  background: #273043;
+}
+
+/* Red Illuminated Mains Rocker Switch */
+.ecs-dtk-rocker {
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 3px;
+  background: #090d16;
+  border: 1px solid #475569;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ecs-dtk-rocker-cap {
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+  color: #cbd5e1;
+  font-size: 8.5px;
+  font-weight: 800;
+  font-family: 'JetBrains Mono', monospace;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ecs-dtk-rocker.is-on .ecs-dtk-rocker-cap {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.55);
+}
+
+.ecs-dtk-voltage-control {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #94a3b8;
+  font-size: 8px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.ecs-dtk-voltage-input {
+  width: 52px;
+  padding: 3px 4px;
+  border: 1px solid #475569;
+  border-radius: 3px;
+  background: #090d16;
+  color: #fbbf24;
+  font: inherit;
+}
+
+.ecs-dtk-voltage-input:focus {
+  outline: 1px solid #38bdf8;
+  border-color: #38bdf8;
+}
+
+.ecs-dtk-voltage-input:invalid {
+  border-color: #ef4444;
+}
+
+/* Brushed Chrome Toggle Switch */
+.ecs-dtk-toggle-well {
+  width: 24px;
+  height: 28px;
+  border-radius: 4px;
+  background: radial-gradient(circle at center, #334155 0%, #090d16 80%);
+  border: 1.5px solid #64748b;
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ecs-dtk-toggle-bat {
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  height: 15px;
+  border-radius: 4px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #94a3b8 0%, #f8fafc 45%, #64748b 100%);
+  border: 1px solid #334155;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+  transition: top 0.14s ease;
+  top: 11px;
+}
+
+.ecs-dtk-toggle-well.is-high .ecs-dtk-toggle-bat {
+  top: 0px;
+}
+
+/* CTS Red 4-Bit DIP Switch Package */
+.ecs-dtk-dip-pkg {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  border: 1px solid #7f1d1d;
+  padding: 3px 6px;
+}
+
+.ecs-dtk-dip-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 7.5px;
+  font-weight: 800;
+  color: #fef08a;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.ecs-dtk-dip-slots {
+  display: flex;
+  gap: 4px;
+}
+
+.ecs-dtk-dip-slot {
+  width: 11px;
+  height: 22px;
+  padding: 1px;
+  background: #090d16;
+  border: 1px solid #450a0a;
+  border-radius: 1.5px;
+  position: relative;
+  cursor: pointer;
+}
+
+.ecs-dtk-dip-slider {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 9px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%);
+  bottom: 1px;
+  transition: all 0.12s ease;
+}
+
+.ecs-dtk-dip-slot.is-on .ecs-dtk-dip-slider {
+  bottom: auto;
+  top: 1px;
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+}
+
+/* Clock Generator Controls */
+.ecs-dtk-clk-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ecs-dtk-mini-rocker {
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  border-radius: 3px;
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: #bae6fd;
+  cursor: pointer;
+}
+
+.ecs-dtk-pulse-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #94a3b8;
+  background: radial-gradient(circle at 35% 35%, #f87171, #dc2626);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.ecs-dtk-pulse-btn:active {
+  transform: scale(0.92);
+}
+
+/* Chrome-Bezel Dome Logic LEDs */
+.ecs-dtk-bezel-led {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid #94a3b8;
+  background: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: 'JetBrains Mono', monospace;
+  color: #ffffff;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.ecs-dtk-bezel-led.green {
+  background: radial-gradient(circle at 35% 35%, #86efac, #16a34a 70%);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+}
+
+.ecs-dtk-bezel-led.red {
+  background: radial-gradient(circle at 35% 35%, #fca5a5, #dc2626 70%);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.45);
+}
+
+.ecs-dtk-bezel-led.amber {
+  background: radial-gradient(circle at 35% 35%, #fde68a, #d97706 70%);
+}
+
+.ecs-dtk-volt-tag {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* 4-Segment LED Bargraph Array */
+.ecs-dtk-bar-pkg {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 5px;
+  background: #05070c;
+  border: 1px solid #334155;
+  border-radius: 3px;
+}
+
+.ecs-dtk-bar-seg {
+  width: 7px;
+  height: 18px;
+  border-radius: 1px;
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+
+.ecs-dtk-bar-seg.lit {
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  border-color: #bbf7d0;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+}
+
+.ecs-dtk-bar-hex {
+  margin-left: 3px;
+  padding: 1px 4px;
+  background: #090d16;
+  border: 1px solid #1e293b;
+  border-radius: 2px;
+  color: #ef4444;
+  font-size: 11px;
+  font-weight: 800;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Miniature 14-Pin DIP IC Socket Monitor */
+.ecs-dtk-ic-chip {
+  background: #18181b;
+  border: 1px solid #3f3f46;
+  border-top: 2px dashed #71717a;
+  border-bottom: 2px dashed #71717a;
+  border-radius: 4px;
+  padding: 4px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  min-width: 110px;
+}
+
+.ecs-dtk-ic-chip:hover {
+  border-color: #38bdf8;
+}
+
+.ecs-dtk-ic-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ecs-dtk-ic-notch {
+  width: 5px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: #27272a;
+  border: 1px solid #52525b;
+}
+
+.ecs-dtk-ic-part {
+  font-size: 10px;
+  font-weight: 800;
+  color: #f4f4f5;
+  font-family: 'JetBrains Mono', monospace;
+  margin-right: auto;
+}
+
+.ecs-dtk-ic-outs {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.ecs-dtk-ic-pin {
+  font-size: 8.5px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: #090d16;
+  color: #71717a;
+  border: 1px solid #27272a;
+}
+
+.ecs-dtk-ic-pin.hi {
+  color: #4ade80;
+  border-color: #16a34a;
+  background: rgba(34, 197, 94, 0.14);
+}
+
+/* Shared toggle pills used in PropertiesPanel */
+.ecs-dtk-bit-btn {
+  padding: 3px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  border-radius: 5px;
+  border: 1px solid var(--ecs-border-strong);
+  cursor: pointer;
+}
+
+.ecs-dtk-bit-btn.is-high {
+  background: #16a34a;
+  border-color: #22c55e;
+  color: #ffffff;
+}
+
+.ecs-dtk-bit-btn.is-low {
+  background: var(--ecs-surface-3);
+  color: var(--ecs-text-2);
+}
+
+.ecs-dtk-bits {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.ecs-dtk-mini-bit {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  border-radius: 4px;
+  border: 1px solid var(--ecs-border-strong);
+  background: var(--ecs-surface);
+  color: var(--ecs-text-2);
+  cursor: pointer;
+}
+
+.ecs-dtk-mini-bit.is-high {
+  background: #16a34a;
+  border-color: #22c55e;
+  color: #ffffff;
+}
+
+@media (max-width: 960px) {
+  .ecs-dtk-body {
+    grid-template-columns: 1fr;
+    max-height: 150px;
   }
 }
 

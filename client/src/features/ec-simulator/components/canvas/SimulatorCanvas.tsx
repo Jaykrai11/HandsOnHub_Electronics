@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Layer, Stage } from 'react-konva';
 import { ZoomIn, ZoomOut, Maximize2, Hand } from 'lucide-react';
 import { boardHeight, boardWidth, pixelToNearestHole } from '../../lib/breadboard';
+import { circuitNeedsTransient } from '../../engine';
 import { useSimulatorStore } from '../../store/simulatorStore';
 import type { HoleId } from '../../types';
 import BreadboardLayer from './BreadboardLayer';
@@ -40,6 +41,8 @@ export default function SimulatorCanvas() {
     setWireStart,
     removeWire,
     setButton,
+    updateProps,
+    recompute,
     setHint,
   } = useSimulatorStore();
 
@@ -95,6 +98,16 @@ export default function SimulatorCanvas() {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [isSimulating]);
+
+  useEffect(() => {
+    if (!isSimulating) return;
+    const needs = circuitNeedsTransient({ components, wires });
+    if (!needs) return;
+    const timer = window.setInterval(() => {
+      recompute(true);
+    }, 60);
+    return () => window.clearInterval(timer);
+  }, [isSimulating, components, wires, recompute]);
 
   const toBoard = useCallback(
     (clientX: number, clientY: number) => {
@@ -391,6 +404,7 @@ export default function SimulatorCanvas() {
             components={components}
             selectedIds={selectedIds}
             simResult={simResult}
+            isSimulating={isSimulating}
             labelColor="#1e293b"
             eraseMode={tool === 'erase'}
             onSelect={(id) => setSelected([id])}
@@ -401,6 +415,7 @@ export default function SimulatorCanvas() {
             onDragEnd={(id, hole) => moveComponent(id, hole)}
             holeAt={pixelToNearestHole}
             onButton={setButton}
+            onToggleProp={(id, key, val) => updateProps(id, { [key]: val })}
           />
         </Layer>
       </Stage>

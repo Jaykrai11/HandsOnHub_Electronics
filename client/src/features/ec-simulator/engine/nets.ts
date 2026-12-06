@@ -11,14 +11,19 @@ export interface Netlist {
   pinNode: Map<string, string>;
   /** Unique strip node ids touched by the circuit. */
   nodes: string[];
+  /** Count of component pins + wire endpoints attached to each strip node. */
+  nodeTouchCount: Map<string, number>;
   holeNode(h: HoleId): string;
 }
 
 export function buildNets(circuit: Circuit): Netlist {
   const nodeSet = new Set<string>();
+  const nodeTouchCount = new Map<string, number>();
 
   const touch = (h: HoleId) => {
-    nodeSet.add(stripNetKey(h));
+    const key = stripNetKey(h);
+    nodeSet.add(key);
+    nodeTouchCount.set(key, (nodeTouchCount.get(key) ?? 0) + 1);
   };
 
   for (const c of circuit.components) {
@@ -39,6 +44,7 @@ export function buildNets(circuit: Circuit): Netlist {
   return {
     pinNode,
     nodes: [...nodeSet],
+    nodeTouchCount,
     holeNode: (h: HoleId) => stripNetKey(h),
   };
 }

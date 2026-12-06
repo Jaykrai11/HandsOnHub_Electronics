@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Layers, Sliders, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
-import { useSimulatorStore } from './store/simulatorStore';
+import { redoSim, undoSim, useSimulatorStore } from './store/simulatorStore';
 import SimulatorToolbar from './components/toolbar/SimulatorToolbar';
 import ComponentLibraryPanel from './components/panels/ComponentLibraryPanel';
 import SimulatorCanvas from './components/canvas/SimulatorCanvas';
 import PropertiesPanel from './components/panels/PropertiesPanel';
 import LabLogPanel from './components/panels/LabLogPanel';
+import DigitalToolkitPanel from './components/panels/DigitalToolkitPanel';
 import './simulator.css';
 
 const ECSimulator: React.FC = () => {
@@ -22,7 +23,45 @@ const ECSimulator: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
+
+  // Global keyboard shortcuts matching canvas hint (Del/Backspace, R rotate, Ctrl+Z/Y, Esc)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+
+      const st = useSimulatorStore.getState();
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (st.selectedIds.length > 0) {
+          e.preventDefault();
+          st.deleteSelected();
+        }
+      } else if (e.key === 'r' || e.key === 'R') {
+        if (!e.ctrlKey && !e.metaKey && st.selectedIds.length > 0) {
+          e.preventDefault();
+          st.rotateSelected();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redoSim();
+        else undoSim();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redoSim();
+      } else if (e.key === 'Escape') {
+        if (st.wireStart) st.setWireStart(null);
+        else if (st.tool !== 'select') st.setTool('select');
+        else if (st.selectedIds.length > 0) st.setSelected([]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // When selecting a component to place, close the mobile drawer so user can tap breadboard holes
   useEffect(() => {
@@ -163,6 +202,7 @@ const ECSimulator: React.FC = () => {
         {/* Center Main Canvas & Breadboard Workspace */}
         <main className="ecs-canvas-area">
           <SimulatorCanvas />
+          <DigitalToolkitPanel />
           <LabLogPanel />
 
           <div className="ecs-canvas-hint">

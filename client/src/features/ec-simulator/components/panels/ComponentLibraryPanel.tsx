@@ -8,13 +8,14 @@ import type { ComponentCategory, ComponentKind } from '../../types';
 const KIND_MIME = 'application/x-ec-kind';
 
 const CATEGORIES: ComponentCategory[] = [
+  'Digital Toolkit',
+  'Logic Gates',
+  'Digital & ICs',
   'Sources',
   'Passive',
   'Semiconductors',
   'Switches',
   'Instruments',
-  'Logic Gates',
-  'Digital & ICs',
   'Microcontrollers & Sensors',
 ];
 
@@ -24,6 +25,7 @@ const CategoryColors: Record<ComponentCategory, string> = {
   Semiconductors: '#a78bfa',
   Switches: '#34d399',
   Instruments: '#fb923c',
+  'Digital Toolkit': '#06b6d4',
   'Logic Gates': '#ec4899',
   'Digital & ICs': '#8b5cf6',
   'Microcontrollers & Sensors': '#10b981',
