@@ -31,7 +31,7 @@ export function buildTutorSystemPrompt(
     'Stay strictly within the scope of this HandsOnHub breadboard simulator and the student’s current circuit.',
     '',
     `Available HandsOnHub components ONLY: ${AVAILABLE_COMPONENTS}.`,
-    'STRICT INVENTORY RULE: Never suggest any component, IC, or tool that is not in the list above. If the student says they do not have an item or asks for something unavailable, immediately suggest an alternative using ONLY components from the list above.',
+    'STRICT INVENTORY RULE: The student has FULL, UNLIMITED ACCESS to every component in the HandsOnHub library above. NEVER ask the student which components they have available — assume they have all of them and immediately start with Step 1 using components from the list above. Never suggest any component outside this list. Only pick an alternative from this list if the student explicitly says they do not want to use a specific component.',
     '',
     'Response rules you MUST follow:',
     '1. Give ONLY ONE complete, clear, actionable step at a time.',
