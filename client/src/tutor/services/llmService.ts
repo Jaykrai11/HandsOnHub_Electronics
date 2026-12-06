@@ -15,7 +15,7 @@ export interface LlmConfig {
 }
 
 const DEFAULT_GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
 
 export function getLlmConfigFromEnv(): LlmConfig {
   const env = import.meta.env as Record<string, string | undefined>;
