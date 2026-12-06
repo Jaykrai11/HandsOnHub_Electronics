@@ -39,6 +39,8 @@ describe('buildTutorSystemPrompt', () => {
     const prompt = buildTutorSystemPrompt(snapshot, issues, "Learn Ohm's Law");
 
     expect(prompt).toContain('Available HandsOnHub components ONLY');
+    expect(prompt).toContain('pins:');
+    expect(prompt).toContain('PLAIN TEXT ONLY');
     expect(prompt).toContain('Have you done this?');
     expect(prompt).toContain('Why this?');
     expect(prompt).toContain('NEVER use "..."');

@@ -59,7 +59,7 @@ export function createOpenAiCompatibleAdapter(
           model: request.model,
           messages: request.messages,
           temperature: request.temperature ?? 0.3,
-          max_tokens: request.maxTokens ?? 800,
+          max_tokens: request.maxTokens ?? 2048,
         }),
       });
 
@@ -69,11 +69,11 @@ export function createOpenAiCompatibleAdapter(
         throw new Error(`AI Tutor request failed: ${apiMessage}`);
       }
 
-      const content = data.choices?.[0]?.message?.content?.trim();
-      if (!content) {
+      const rawContent = data.choices?.[0]?.message?.content?.trim();
+      if (!rawContent) {
         throw new Error('AI Tutor returned an empty response.');
       }
-      return content;
+      return rawContent.replace(/\*\*/g, '');
     },
   };
 }
@@ -107,6 +107,6 @@ export async function sendTutorMessage(params: SendTutorMessageParams): Promise<
     model: params.model ?? config.model,
     messages,
     temperature: 0.3,
-    maxTokens: 800,
+    maxTokens: 2048,
   });
 }

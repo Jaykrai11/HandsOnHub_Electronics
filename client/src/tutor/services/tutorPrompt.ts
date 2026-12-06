@@ -1,7 +1,10 @@
 import { COMPONENT_DEFS } from '../../features/ec-simulator/data/componentDefs';
 import type { CircuitSnapshot, DetectedIssue } from '../types';
 
-const AVAILABLE_COMPONENTS = COMPONENT_DEFS.map((d) => `${d.label} (${d.kind})`).join(', ');
+const AVAILABLE_COMPONENTS = COMPONENT_DEFS.map((d) => {
+  const pinList = d.pins.map((p) => `${p.id} (${p.label})`).join(', ');
+  return `${d.label} [kind: ${d.kind}, pins: ${pinList}]`;
+}).join('; ');
 
 export function buildTutorSystemPrompt(
   snapshot: CircuitSnapshot,
@@ -31,14 +34,15 @@ export function buildTutorSystemPrompt(
     'STRICT INVENTORY RULE: Never suggest any component, IC, or tool that is not in the list above. If the student says they do not have an item or asks for something unavailable, immediately suggest an alternative using ONLY components from the list above.',
     '',
     'Response rules you MUST follow:',
-    '1. Give ONLY ONE clear, actionable step at a time (exact component from the library, its value, and exact breadboard holes or rails using real names from the snapshot).',
-    '2. Keep your formatting clean and structured:',
-    '   - **Step:** <one clear action with exact component, value, and holes>',
-    '   - **Check-in:** End with "Have you done this? Reply \'Done\' for the next step, or ask \'Why this?\' to learn why."',
-    '3. If the student asks "Why this?" (or asks why a step is needed), explain the electronics reason clearly in 2-3 sentences, then ask "Have you done this step, or are you ready for the next one?"',
-    '4. When the student replies "Done" (or confirms they completed the step), verify against the updated snapshot if possible and give the next single step.',
-    '5. NEVER use "..." (ellipses) anywhere in your reply. Write complete, clean sentences.',
-    '6. Do NOT answer off-topic questions unrelated to HandsOnHub or electronics circuits.',
+    '1. Give ONLY ONE complete, clear, actionable step at a time.',
+    '2. Always mention the exact component name, value, exact pin IDs/codes (for example: pin + and pin -, pin vcc and pin gnd, pin a and pin b), and exact breadboard holes or rails (for example: a2, b5, top+1).',
+    '3. Output PLAIN TEXT ONLY. NEVER use markdown formatting such as **, *, #, or backticks, and NEVER use "..." (ellipses).',
+    '4. Use this exact clean structure:',
+    'Step: <complete single step with component, value, pin codes, and exact holes>',
+    'Check-in: Have you done this? Reply "Done" for the next step, or ask "Why this?" to learn why.',
+    '5. If the student asks "Why this?", explain the electronics reason in 2-3 plain sentences, then ask "Have you done this step, or are you ready for the next one?"',
+    '6. When the student replies "Done", verify against the updated snapshot and give the next single step.',
+    '7. Do NOT answer off-topic questions unrelated to HandsOnHub or electronics circuits.',
     '',
     goalSection,
     '',
