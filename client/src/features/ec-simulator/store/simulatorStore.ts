@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { temporal } from 'zundo';
 import { EXAMPLES } from '../data/examples';
 import { getComponentDef, isDip14Ic } from '../data/componentDefs';
@@ -21,6 +22,18 @@ import type {
 let seq = 1;
 function nextId(prefix: string): string {
   return `${prefix}_${seq++}`;
+}
+
+function syncSeqFromCircuit(components: readonly PlacedComponent[], wires: readonly Wire[]): void {
+  let maxId = 0;
+  for (const item of [...components, ...wires]) {
+    const match = /_(\d+)$/.exec(item.id);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxId) maxId = n;
+    }
+  }
+  if (maxId >= seq) seq = maxId + 1;
 }
 
 function circuitSig(components: PlacedComponent[], wires: Wire[]): string {
@@ -103,7 +116,8 @@ function formatTimestamp(): string {
 }
 
 export const useSimulatorStore = create<SimulatorState>()(
-  temporal(
+  persist(
+    temporal(
     (set, get) => ({
       components: [],
       wires: [],
@@ -572,6 +586,16 @@ export const useSimulatorStore = create<SimulatorState>()(
       limit: 80,
       partialize: (s) => ({ components: s.components, wires: s.wires }),
       equality: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    },
+    ),
+    {
+      name: 'handsonhub.circuit.v1',
+      partialize: (s) => ({ components: s.components, wires: s.wires }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          syncSeqFromCircuit(state.components, state.wires);
+        }
+      },
     },
   ),
 );
