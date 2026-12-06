@@ -290,14 +290,14 @@ const ECSimulator: React.FC = () => {
           aria-label="Inspector and Properties"
         >
           <div className="flex h-full flex-col">
-            <div className="flex border-b border-[var(--border-color,#e5e7eb)] bg-[var(--panel-bg,#ffffff)]">
+            <div className="flex border-b border-[var(--ecs-border)] bg-[var(--ecs-surface-1)] px-2 pt-1.5 gap-1">
               <button
                 type="button"
                 onClick={() => setRightTab('inspector')}
-                className={`flex-1 py-2 text-xs font-semibold transition-colors ${
+                className={`flex-1 rounded-t-md py-2 text-xs font-semibold transition-all duration-150 ${
                   rightTab === 'inspector'
-                    ? 'border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400'
-                    : 'text-[var(--text-secondary,#6b7280)] hover:text-[var(--text-primary,#111827)]'
+                    ? 'border-b-2 border-[var(--ecs-accent)] bg-[var(--ecs-accent-light)] text-[var(--ecs-accent)]'
+                    : 'text-[var(--ecs-text-2)] hover:bg-[var(--ecs-surface-2)] hover:text-[var(--ecs-text)]'
                 }`}
               >
                 Inspector
@@ -305,10 +305,10 @@ const ECSimulator: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRightTab('tutor')}
-                className={`flex-1 py-2 text-xs font-semibold transition-colors ${
+                className={`flex-1 rounded-t-md py-2 text-xs font-semibold transition-all duration-150 ${
                   rightTab === 'tutor'
-                    ? 'border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400'
-                    : 'text-[var(--text-secondary,#6b7280)] hover:text-[var(--text-primary,#111827)]'
+                    ? 'border-b-2 border-[var(--ecs-accent)] bg-[var(--ecs-accent-light)] text-[var(--ecs-accent)]'
+                    : 'text-[var(--ecs-text-2)] hover:bg-[var(--ecs-surface-2)] hover:text-[var(--ecs-text)]'
                 }`}
               >
                 AI Tutor

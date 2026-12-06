@@ -148,17 +148,17 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col bg-[var(--panel-bg,#ffffff)] text-[var(--text-primary,#111827)]">
+    <div className="flex h-full flex-col bg-[var(--ecs-surface-1)] text-[var(--ecs-text)] transition-colors duration-150">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[var(--border-color,#e5e7eb)] px-3 py-2">
+      <div className="flex items-center justify-between border-b border-[var(--ecs-border)] px-3 py-2.5">
         <div className="flex items-center gap-1.5 font-semibold text-sm">
-          <Sparkles size={15} className="text-indigo-500" />
+          <Sparkles size={15} className="text-[var(--ecs-accent)]" />
           <span>AI Guided Tutor</span>
         </div>
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[var(--text-secondary,#4b5563)] hover:bg-black/5 dark:hover:bg-white/10"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--ecs-text-2)] transition-colors duration-150 hover:bg-[var(--ecs-surface-3)] hover:text-[var(--ecs-text)]"
           title="Clear tutor conversation"
           aria-label="Reset conversation"
         >
@@ -168,11 +168,11 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
       </div>
 
       {/* Lesson Goal & Live Issue Badge */}
-      <div className="space-y-2 border-b border-[var(--border-color,#e5e7eb)] px-3 py-2">
+      <div className="space-y-2.5 border-b border-[var(--ecs-border)] px-3 py-2.5">
         <div>
           <label
             htmlFor="tutor-lesson-goal"
-            className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-secondary,#6b7280)]"
+            className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--ecs-text-3)]"
           >
             Lesson Goal
           </label>
@@ -182,7 +182,7 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
             value={lessonGoal}
             onChange={(e) => setLessonGoal(e.target.value)}
             placeholder="e.g., Learn Ohm's Law"
-            className="w-full rounded border border-[var(--border-color,#d1d5db)] bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-md border border-[var(--ecs-border-strong)] bg-[var(--ecs-surface-2)] px-2.5 py-1.5 text-xs transition-colors duration-150 focus:border-[var(--ecs-accent)] focus:outline-none"
           />
         </div>
 
@@ -223,10 +223,10 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
           messages.map((msg) => (
             <div
               key={msg.id}
-              className={`rounded-lg px-3 py-2 leading-relaxed ${
+              className={`rounded-lg px-3 py-2 leading-relaxed transition-colors duration-150 ${
                 msg.role === 'user'
-                  ? 'ml-6 bg-indigo-600 text-white'
-                  : 'mr-4 border border-[var(--border-color,#e5e7eb)] bg-black/5 dark:bg-white/5'
+                  ? 'ml-6 bg-[var(--ecs-accent)] text-white shadow-sm'
+                  : 'mr-4 border border-[var(--ecs-border)] bg-[var(--ecs-surface-2)]'
               }`}
             >
               <div className="mb-0.5 text-[10px] font-semibold uppercase opacity-75">
@@ -264,7 +264,7 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
               type="button"
               disabled={isLoading}
               onClick={() => void submitMessage('Done')}
-              className="rounded border border-indigo-500/40 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-300"
+              className="rounded-md border border-[var(--ecs-accent)]/40 bg-[var(--ecs-accent-light)] px-2.5 py-1 text-[11px] font-medium text-[var(--ecs-accent)] transition-colors duration-150 hover:opacity-90 disabled:opacity-50"
             >
               Done, next step
             </button>
@@ -272,7 +272,7 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
               type="button"
               disabled={isLoading}
               onClick={() => void submitMessage('Why this?')}
-              className="rounded border border-[var(--border-color,#d1d5db)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary,#4b5563)] hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+              className="rounded-md border border-[var(--ecs-border-strong)] bg-[var(--ecs-surface-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--ecs-text-2)] transition-colors duration-150 hover:bg-[var(--ecs-surface-3)] hover:text-[var(--ecs-text)] disabled:opacity-50"
             >
               Why this?
             </button>
@@ -285,14 +285,14 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask for a hint or check your circuit..."
             aria-label="Message to AI Tutor"
-            className="flex-1 rounded border border-[var(--border-color,#d1d5db)] bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+            className="flex-1 rounded-md border border-[var(--ecs-border-strong)] bg-[var(--ecs-surface-2)] px-2.5 py-1.5 text-xs transition-colors duration-150 focus:border-[var(--ecs-accent)] focus:outline-none"
             disabled={isLoading}
           />
           <button
             type="submit"
             disabled={isLoading || input.trim().length === 0}
             aria-label="Send message"
-            className="inline-flex items-center justify-center rounded bg-indigo-600 px-2.5 py-1.5 text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center rounded-md bg-[var(--ecs-accent)] px-3 py-1.5 text-white transition-opacity duration-150 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send size={13} />
           </button>
