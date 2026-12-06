@@ -1,10 +1,11 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { temporal } from 'zundo';
 import { EXAMPLES } from '../data/examples';
-import { getComponentDef } from '../data/componentDefs';
+import { getComponentDef, isDip14Ic } from '../data/componentDefs';
 import { circuitNeedsTransient, emptyTransient, solveDc, stepTransient, TRANSIENT_DT } from '../engine';
 import { describeHole, holeKey, holeToGrid } from '../lib/breadboard';
-import { computeLeads, firstLead, leadsCollide, occupiedKeys, translateLeads, tryPlace } from '../lib/placement';
+import { anchorLead, computeLeads, firstLead, leadsCollide, occupiedKeys, translateLeads, tryPlace } from '../lib/placement';
 import type {
   ComponentKind,
   HoleId,
@@ -21,6 +22,18 @@ import type {
 let seq = 1;
 function nextId(prefix: string): string {
   return `${prefix}_${seq++}`;
+}
+
+function syncSeqFromCircuit(components: readonly PlacedComponent[], wires: readonly Wire[]): void {
+  let maxId = 0;
+  for (const item of [...components, ...wires]) {
+    const match = /_(\d+)$/.exec(item.id);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxId) maxId = n;
+    }
+  }
+  if (maxId >= seq) seq = maxId + 1;
 }
 
 function circuitSig(components: PlacedComponent[], wires: Wire[]): string {
@@ -76,6 +89,9 @@ export interface SimulatorState {
   isLogOpen: boolean;
   toggleLog: () => void;
   setLogOpen: (open: boolean) => void;
+  isToolkitOpen: boolean;
+  toggleToolkit: () => void;
+  setToolkitOpen: (open: boolean) => void;
   addLog: (entry: Omit<LogEntry, 'id' | 'timestamp' | 'rawTime'>) => void;
   recordReadingSnapshot: (customNote?: string) => void;
   clearLogs: () => void;
@@ -100,7 +116,8 @@ function formatTimestamp(): string {
 }
 
 export const useSimulatorStore = create<SimulatorState>()(
-  temporal(
+  persist(
+    temporal(
     (set, get) => ({
       components: [],
       wires: [],
@@ -138,6 +155,9 @@ export const useSimulatorStore = create<SimulatorState>()(
       isLogOpen: false,
       toggleLog: () => set((s) => ({ isLogOpen: !s.isLogOpen })),
       setLogOpen: (open) => set({ isLogOpen: open }),
+      isToolkitOpen: false,
+      toggleToolkit: () => set((s) => ({ isToolkitOpen: !s.isToolkitOpen })),
+      setToolkitOpen: (open) => set({ isToolkitOpen: open }),
 
       addLog: (entry) => {
         const item: LogEntry = {
@@ -243,7 +263,8 @@ export const useSimulatorStore = create<SimulatorState>()(
         if (!comp) return false;
         const from = holeToGrid(firstLead(comp));
         const to = holeToGrid(hole);
-        const next = translateLeads(comp.leads, to.c - from.c, to.r - from.r);
+        const dRow = isDip14Ic(comp.kind) ? 0 : to.r - from.r;
+        const next = translateLeads(comp.leads, to.c - from.c, dRow);
         if (!next) return false;
         const occ = occupiedKeys(components, id);
         if (leadsCollide(next, occ)) return false;
@@ -267,8 +288,9 @@ export const useSimulatorStore = create<SimulatorState>()(
         const id = selectedIds.find((x) => components.some((c) => c.id === x));
         if (!id) return;
         const comp = components.find((c) => c.id === id)!;
-        const rot = (comp.rotation + 90) % 360;
-        const leads = computeLeads(comp.kind, firstLead(comp), rot, comp.flipH);
+        const step = isDip14Ic(comp.kind) ? 180 : 90;
+        const rot = (comp.rotation + step) % 360;
+        const leads = computeLeads(comp.kind, anchorLead(comp), rot, comp.flipH);
         if (!leads) return;
         const occ = occupiedKeys(components, id);
         if (leadsCollide(leads, occ)) return;
@@ -292,7 +314,7 @@ export const useSimulatorStore = create<SimulatorState>()(
         if (!id) return;
         const comp = components.find((c) => c.id === id)!;
         const flipH = !comp.flipH;
-        const leads = computeLeads(comp.kind, firstLead(comp), comp.rotation, flipH);
+        const leads = computeLeads(comp.kind, anchorLead(comp), comp.rotation, flipH);
         if (!leads) return;
         const occ = occupiedKeys(components, id);
         if (leadsCollide(leads, occ)) return;
@@ -522,8 +544,38 @@ export const useSimulatorStore = create<SimulatorState>()(
           const stepped = stepTransient(circuit, state, TRANSIENT_DT);
           set({ simResult: stepped.result, transient: stepped.state, lastSig: sig });
         } else {
-          const result = solveDc(circuit);
-          set({ simResult: result, lastSig: sig, transient: sig !== lastSig ? emptyTransient() : state });
+          const result = solveDc(circuit, {
+            dt: TRANSIENT_DT,
+            time: state.time,
+            capVoltage: state.capVoltage,
+            indCurrent: state.indCurrent,
+            ffMemory: state.ffMemory,
+          });
+          // Sync flip-flop memory on static input changes as well
+          const nextFf = { ...state.ffMemory };
+          if (result.ok) {
+            for (const c of components) {
+              if (c.kind === 'flip_flop') {
+                const cr = result.componentResults.find((r) => r.componentId === c.id);
+                const vGnd = result.pinVoltages[`${c.id}:gnd`] ?? 0;
+                const clk1 = (result.pinVoltages[`${c.id}:1clk`] ?? 0) - vGnd >= 2.0;
+                const clk2 = (result.pinVoltages[`${c.id}:2clk`] ?? 0) - vGnd >= 2.0;
+                const q1 = (result.pinVoltages[`${c.id}:1q`] ?? 0) - vGnd >= 2.0;
+                const q2 = (result.pinVoltages[`${c.id}:2q`] ?? 0) - vGnd >= 2.0;
+                nextFf[c.id] = {
+                  q1: cr?.on ? q1 : false,
+                  prevClk1: clk1,
+                  q2: cr?.on ? q2 : false,
+                  prevClk2: clk2,
+                };
+              }
+            }
+          }
+          set({
+            simResult: result,
+            lastSig: sig,
+            transient: sig !== lastSig ? { ...emptyTransient(), ffMemory: nextFf } : { ...state, ffMemory: nextFf },
+          });
         }
       },
 
@@ -534,6 +586,16 @@ export const useSimulatorStore = create<SimulatorState>()(
       limit: 80,
       partialize: (s) => ({ components: s.components, wires: s.wires }),
       equality: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    },
+    ),
+    {
+      name: 'handsonhub.circuit.v1',
+      partialize: (s) => ({ components: s.components, wires: s.wires }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          syncSeqFromCircuit(state.components, state.wires);
+        }
+      },
     },
   ),
 );

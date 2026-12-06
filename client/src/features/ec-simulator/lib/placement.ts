@@ -1,10 +1,11 @@
-import { getComponentDef } from '../data/componentDefs';
+import { getComponentDef, isDip14Ic } from '../data/componentDefs';
 import {
   COL_COUNT,
   gridToHole,
   holeKey,
   holeToGrid,
   rotateOffset,
+  ROW_A,
   ROW_BOT_NEG,
   ROW_BOT_POS,
   ROW_TOP_NEG,
@@ -37,6 +38,38 @@ export function computeLeads(
         return { '+': posHole, '-': negHole };
       }
     }
+  }
+
+  if (kind === 'power_5v' && anchor.kind === 'rail') {
+    if (anchor.rail === 'top+' || anchor.rail === 'top-') {
+      const posHole = gridToHole(origin.c, ROW_TOP_POS);
+      const negHole = gridToHole(origin.c, ROW_TOP_NEG);
+      if (posHole && negHole) {
+        return { vcc: posHole, gnd: negHole };
+      }
+    } else if (anchor.rail === 'bot+' || anchor.rail === 'bot-') {
+      const negHole = gridToHole(origin.c, ROW_BOT_NEG);
+      const posHole = gridToHole(origin.c, ROW_BOT_POS);
+      if (posHole && negHole) {
+        return { vcc: posHole, gnd: negHole };
+      }
+    }
+  }
+
+  // Standard 14-pin DIP ICs always straddle the central IC trough (rows e and f)
+  if (isDip14Ic(kind)) {
+    const startCol = Math.min(Math.max(1, origin.c), COL_COUNT - 6);
+    const rTop = ROW_A + 4; // row 'e'
+    const rot180 = ((rotation % 360) + 360) % 360 === 180;
+    const leads: Record<string, HoleId> = {};
+    for (const pin of def.pins) {
+      const dc = flipH !== rot180 ? 6 - pin.dCol : pin.dCol;
+      const dr = rot180 ? 3 - pin.dRow : pin.dRow;
+      const hole = gridToHole(startCol + dc, rTop + dr);
+      if (!hole) return null;
+      leads[pin.id] = hole;
+    }
+    return leads;
   }
 
   const leads: Record<string, HoleId> = {};
@@ -101,4 +134,19 @@ export function firstLead(comp: PlacedComponent): HoleId {
   const def = getComponentDef(comp.kind);
   const id = def?.pins[0]?.id ?? Object.keys(comp.leads)[0];
   return comp.leads[id];
+}
+
+export function anchorLead(comp: PlacedComponent): HoleId {
+  if (isDip14Ic(comp.kind)) {
+    const holes = Object.values(comp.leads);
+    if (holes.length > 0) {
+      let minCol = Infinity;
+      for (const h of holes) {
+        const g = holeToGrid(h);
+        if (g.c < minCol) minCol = g.c;
+      }
+      return gridToHole(minCol, ROW_A + 4) ?? firstLead(comp);
+    }
+  }
+  return firstLead(comp);
 }

@@ -17,6 +17,7 @@ import {
   Square,
   BookOpen,
   ClipboardList,
+  Cpu,
 } from 'lucide-react';
 import { EXAMPLE_NAMES } from '../../data/examples';
 import { redoSim, undoSim, useSimulatorStore } from '../../store/simulatorStore';
@@ -33,6 +34,7 @@ function Btn({
   showLabel = true,
   active,
   danger,
+  disabled,
   onClick,
 }: {
   icon: React.ReactNode;
@@ -40,6 +42,7 @@ function Btn({
   showLabel?: boolean;
   active?: boolean;
   danger?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -47,6 +50,7 @@ function Btn({
       type="button"
       className={`ecs-tool-btn${active ? ' active' : ''}${danger ? ' danger' : ''}${!showLabel ? ' icon-only' : ''}`}
       onClick={onClick}
+      disabled={disabled}
       title={label}
       aria-label={label}
     >
@@ -86,6 +90,8 @@ export default function SimulatorToolbar({ onOpenLibrary, onOpenProperties }: Si
     isLogOpen,
     toggleLog,
     logs,
+    isToolkitOpen,
+    toggleToolkit,
   } = useSimulatorStore();
 
   const mode = (m: ToolMode) => setTool(m);
@@ -115,12 +121,12 @@ export default function SimulatorToolbar({ onOpenLibrary, onOpenProperties }: Si
             {isSimulating ? (
               <>
                 <span className="ecs-sim-live-dot" />
-                <Square size={13} fill="currentColor" />
+                <Square size={12} fill="currentColor" />
                 <span>Stop Simulation</span>
               </>
             ) : (
               <>
-                <Play size={13} fill="currentColor" />
+                <Play size={12} fill="currentColor" />
                 <span>Start Simulation</span>
               </>
             )}
@@ -137,6 +143,18 @@ export default function SimulatorToolbar({ onOpenLibrary, onOpenProperties }: Si
             <ClipboardList size={14} />
             <span>Lab Log</span>
             {logs.length > 0 && <span className="ecs-log-count-tag">{logs.length}</span>}
+          </button>
+
+          {/* Digital Toolkit Toggle */}
+          <button
+            type="button"
+            className={`ecs-log-toggle-btn${isToolkitOpen ? ' active' : ''}`}
+            onClick={toggleToolkit}
+            title="Toggle Digital I/O Toolkit for 14-Pin ICs"
+            aria-label="Toggle Digital Toolkit"
+          >
+            <Cpu size={14} />
+            <span>Digital Kit</span>
           </button>
         </div>
 
@@ -182,9 +200,9 @@ export default function SimulatorToolbar({ onOpenLibrary, onOpenProperties }: Si
 
         {/* Transforms */}
         <div className="ecs-toolbar-group">
-          <Btn icon={<Rot size={15} />} label="Rotate 90° (R)" showLabel={false} onClick={rotateSelected} />
-          <Btn icon={<FlipHorizontal2 size={15} />} label="Flip Horizontal" showLabel={false} onClick={flipSelected} />
-          <Btn icon={<Trash2 size={15} />} label="Delete Selected (Del)" showLabel={false} danger onClick={deleteSelected} />
+          <Btn icon={<Rot size={15} />} label="Rotate 90° (R)" showLabel={false} disabled={selectedIds.length === 0} onClick={rotateSelected} />
+          <Btn icon={<FlipHorizontal2 size={15} />} label="Flip Horizontal" showLabel={false} disabled={selectedIds.length === 0} onClick={flipSelected} />
+          <Btn icon={<Trash2 size={15} />} label="Delete Selected (Del)" showLabel={false} danger disabled={selectedIds.length === 0} onClick={deleteSelected} />
         </div>
 
         {/* History: Undo / Redo */}

@@ -1,7 +1,7 @@
 import type { HoleId, LowerRow, RailId, TerminalRow, UpperRow } from '../types';
 
-/** Columns on the v1 board (class-demo 830-style, shortened). */
-export const COL_COUNT = 30;
+/** Columns on the extended breadboard (easily fits 4+ 14-pin DIP ICs). */
+export const COL_COUNT = 45;
 
 /** Pixel pitch between adjacent holes (~0.1" scaled). */
 export const HOLE_PITCH = 18;

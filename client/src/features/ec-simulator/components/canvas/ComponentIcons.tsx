@@ -201,6 +201,70 @@ export const SensorIcon: React.FC<IconProps> = ({ size = SIZE, color = 'currentC
   </svg>
 );
 
+export const Power5vIcon: React.FC<IconProps & { voltage?: number }> = ({
+  size = SIZE,
+  color = 'currentColor',
+  voltage = 5,
+}) => {
+  const voltageLabel = `${voltage}V`;
+  return (
+    <svg width={size} height={size} viewBox="0 0 60 60" fill="none">
+      <rect x="10" y="12" width="40" height="34" rx="5" stroke={color} strokeWidth={STROKE} fill="none" />
+      <text
+        x="30"
+        y="33"
+        fontSize={voltageLabel.length > 4 ? 9 : 12}
+        fontWeight="bold"
+        textAnchor="middle"
+        fill="#ef4444"
+        fontFamily="monospace"
+      >
+        {voltageLabel}
+      </text>
+      <line x1="22" y1="46" x2="22" y2="55" stroke="#ef4444" strokeWidth={STROKE} strokeLinecap="round" />
+      <line x1="38" y1="46" x2="38" y2="55" stroke="#2563eb" strokeWidth={STROKE} strokeLinecap="round" />
+    </svg>
+  );
+};
+
+export const LogicInputIcon: React.FC<IconProps> = ({ size = SIZE, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 60 60" fill="none">
+    <rect x="14" y="10" width="32" height="36" rx="5" stroke={color} strokeWidth={STROKE} fill="none" />
+    <rect x="20" y="16" width="20" height="14" rx="2" fill="#22c55e" opacity="0.25" stroke="#22c55e" strokeWidth={1.4} />
+    <text x="30" y="27" fontSize="11" fontWeight="bold" textAnchor="middle" fill="#22c55e" fontFamily="monospace">0/1</text>
+    <line x1="30" y1="46" x2="30" y2="55" stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+  </svg>
+);
+
+export const DipSwitchIcon: React.FC<IconProps> = ({ size = SIZE, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 60 60" fill="none">
+    <rect x="8" y="16" width="44" height="28" rx="4" fill="#dc2626" opacity="0.18" stroke={color} strokeWidth={STROKE} />
+    {[16, 25, 34, 43].map((x, idx) => (
+      <g key={x}>
+        <rect x={x - 2.5} y="21" width="5" height="18" rx="1" stroke={color} strokeWidth={1.2} />
+        <rect x={x - 2} y={idx % 2 === 0 ? 22 : 31} width="4" height="6" rx="0.5" fill={idx % 2 === 0 ? '#22c55e' : color} />
+      </g>
+    ))}
+  </svg>
+);
+
+export const LogicProbeIcon: React.FC<IconProps> = ({ size = SIZE, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 60 60" fill="none">
+    <circle cx="30" cy="26" r="14" stroke={color} strokeWidth={STROKE} fill="#22c55e" opacity="0.2" />
+    <text x="30" y="31" fontSize="14" fontWeight="bold" textAnchor="middle" fill="#22c55e" fontFamily="monospace">H</text>
+    <line x1="30" y1="40" x2="30" y2="54" stroke={color} strokeWidth={STROKE} strokeLinecap="round" />
+  </svg>
+);
+
+export const LogicBarIcon: React.FC<IconProps> = ({ size = SIZE, color = 'currentColor' }) => (
+  <svg width={size} height={size} viewBox="0 0 60 60" fill="none">
+    <rect x="8" y="16" width="44" height="26" rx="4" stroke={color} strokeWidth={STROKE} fill="none" />
+    {[14, 23, 32, 41].map((x, idx) => (
+      <rect key={x} x={x} y="22" width="6" height="14" rx="1.5" fill={idx < 2 ? '#22c55e' : '#64748b'} opacity={idx < 2 ? 0.9 : 0.35} />
+    ))}
+  </svg>
+);
+
 // ─── Generic icon dispatcher ─────────────────────────────────────────────────
 
 interface ComponentIconProps {
@@ -239,6 +303,14 @@ export const ComponentIcon: React.FC<ComponentIconProps> = ({ kind, size, color,
     case 'flip_flop': return <LogicGateIcon size={size} color={color} label="D-FF" />;
     case 'seven_seg': return <SevenSegIcon size={size} color={color} />;
     case 'clock': return <ClockIcon size={size} color={color} />;
+    case 'power_5v': {
+      const voltage = Number(props?.voltage ?? 5);
+      return <Power5vIcon size={size} color={color} voltage={Number.isFinite(voltage) ? voltage : 5} />;
+    }
+    case 'logic_input': return <LogicInputIcon size={size} color={color} />;
+    case 'dip_switch': return <DipSwitchIcon size={size} color={color} />;
+    case 'logic_probe': return <LogicProbeIcon size={size} color={color} />;
+    case 'logic_bar': return <LogicBarIcon size={size} color={color} />;
     case 'ir_sensor': return <SensorIcon size={size} color={color} />;
     case 'arduino': return <ArduinoIcon size={size} color={color} />;
     case 'buzzer':

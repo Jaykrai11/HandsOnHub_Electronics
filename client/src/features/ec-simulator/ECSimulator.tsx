@@ -1,16 +1,31 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Layers, Sliders, ChevronLeft, ChevronRight, GripVertical } from 'lucide-react';
-import { useSimulatorStore } from './store/simulatorStore';
+import { redoSim, undoSim, useSimulatorStore } from './store/simulatorStore';
 import SimulatorToolbar from './components/toolbar/SimulatorToolbar';
 import ComponentLibraryPanel from './components/panels/ComponentLibraryPanel';
 import SimulatorCanvas from './components/canvas/SimulatorCanvas';
 import PropertiesPanel from './components/panels/PropertiesPanel';
 import LabLogPanel from './components/panels/LabLogPanel';
+import DigitalToolkitPanel from './components/panels/DigitalToolkitPanel';
+import { TutorChatPanel } from '../../tutor/components/TutorChatPanel';
+import type { TutorLogEvent } from '../../tutor/types';
 import './simulator.css';
 
 const ECSimulator: React.FC = () => {
-  const { theme, tool, hint } = useSimulatorStore();
+  const { theme, tool, hint, components, wires, simResult } = useSimulatorStore();
   const [mobilePanel, setMobilePanel] = useState<'library' | 'properties' | null>(null);
+  const [rightTab, setRightTab] = useState<'inspector' | 'tutor'>('inspector');
+
+  const handleLogTutorEvent = useCallback((event: TutorLogEvent) => {
+    const issuesSuffix =
+      event.detectedIssueIds.length > 0 ? ` | Issues: ${event.detectedIssueIds.join(', ')}` : '';
+    const goalPrefix = event.lessonGoal ? `[Goal: ${event.lessonGoal}] ` : '';
+    useSimulatorStore.getState().addLog({
+      type: event.detectedIssueIds.length > 0 ? 'warning' : 'step',
+      title: event.role === 'user' ? 'Tutor Question' : 'AI Tutor Reply',
+      details: `${goalPrefix}${event.message}${issuesSuffix}`,
+    });
+  }, []);
 
   // Responsive panel widths with optional drag-resize override
   const [leftWidth, setLeftWidth] = useState<number | null>(null);
@@ -22,7 +37,45 @@ const ECSimulator: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
+
+  // Global keyboard shortcuts matching canvas hint (Del/Backspace, R rotate, Ctrl+Z/Y, Esc)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+
+      const st = useSimulatorStore.getState();
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (st.selectedIds.length > 0) {
+          e.preventDefault();
+          st.deleteSelected();
+        }
+      } else if (e.key === 'r' || e.key === 'R') {
+        if (!e.ctrlKey && !e.metaKey && st.selectedIds.length > 0) {
+          e.preventDefault();
+          st.rotateSelected();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redoSim();
+        else undoSim();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redoSim();
+      } else if (e.key === 'Escape') {
+        if (st.wireStart) st.setWireStart(null);
+        else if (st.tool !== 'select') st.setTool('select');
+        else if (st.selectedIds.length > 0) st.setSelected([]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // When selecting a component to place, close the mobile drawer so user can tap breadboard holes
   useEffect(() => {
@@ -163,6 +216,7 @@ const ECSimulator: React.FC = () => {
         {/* Center Main Canvas & Breadboard Workspace */}
         <main className="ecs-canvas-area">
           <SimulatorCanvas />
+          <DigitalToolkitPanel />
           <LabLogPanel />
 
           <div className="ecs-canvas-hint">
@@ -227,7 +281,7 @@ const ECSimulator: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Aside: Component Inspector & Dossier */}
+        {/* Right Aside: Component Inspector & AI Tutor */}
         <aside
           className={`ecs-panel-wrapper right-wrapper${mobilePanel === 'properties' ? ' mobile-open' : ''}${
             rightCollapsed ? ' collapsed' : ''
@@ -235,7 +289,44 @@ const ECSimulator: React.FC = () => {
           style={!rightCollapsed && rightWidth ? { width: `${rightWidth}px`, flex: `0 0 ${rightWidth}px` } : undefined}
           aria-label="Inspector and Properties"
         >
-          <PropertiesPanel onClose={() => setMobilePanel(null)} />
+          <div className="flex h-full flex-col">
+            <div className="flex border-b border-[var(--ecs-border)] bg-[var(--ecs-surface-1)] px-2 pt-1.5 gap-1">
+              <button
+                type="button"
+                onClick={() => setRightTab('inspector')}
+                className={`flex-1 rounded-t-md py-2 text-xs font-semibold transition-all duration-150 ${
+                  rightTab === 'inspector'
+                    ? 'border-b-2 border-[var(--ecs-accent)] bg-[var(--ecs-accent-light)] text-[var(--ecs-accent)]'
+                    : 'text-[var(--ecs-text-2)] hover:bg-[var(--ecs-surface-2)] hover:text-[var(--ecs-text)]'
+                }`}
+              >
+                Inspector
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab('tutor')}
+                className={`flex-1 rounded-t-md py-2 text-xs font-semibold transition-all duration-150 ${
+                  rightTab === 'tutor'
+                    ? 'border-b-2 border-[var(--ecs-accent)] bg-[var(--ecs-accent-light)] text-[var(--ecs-accent)]'
+                    : 'text-[var(--ecs-text-2)] hover:bg-[var(--ecs-surface-2)] hover:text-[var(--ecs-text)]'
+                }`}
+              >
+                AI Tutor
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {rightTab === 'inspector' ? (
+                <PropertiesPanel onClose={() => setMobilePanel(null)} />
+              ) : (
+                <TutorChatPanel
+                  components={components}
+                  wires={wires}
+                  simResult={simResult}
+                  onLogTutorEvent={handleLogTutorEvent}
+                />
+              )}
+            </div>
+          </div>
         </aside>
       </div>
     </div>

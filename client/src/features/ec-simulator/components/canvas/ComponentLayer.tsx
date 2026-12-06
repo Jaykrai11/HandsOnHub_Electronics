@@ -9,6 +9,7 @@ interface Props {
   components: PlacedComponent[];
   selectedIds: string[];
   simResult: SimulationResult | null;
+  isSimulating: boolean;
   labelColor: string;
   eraseMode: boolean;
   onSelect: (id: string) => void;
@@ -16,12 +17,14 @@ interface Props {
   onDragEnd: (id: string, hole: HoleId) => void;
   holeAt: (x: number, y: number) => HoleId | null;
   onButton: (id: string, closed: boolean) => void;
+  onToggleProp: (id: string, propKey: string, val: boolean) => void;
 }
 
 export default function ComponentLayer({
   components,
   selectedIds,
   simResult,
+  isSimulating,
   labelColor,
   eraseMode,
   onSelect,
@@ -29,6 +32,7 @@ export default function ComponentLayer({
   onDragEnd,
   holeAt,
   onButton,
+  onToggleProp,
 }: Props) {
   return (
     <Group>
@@ -76,7 +80,12 @@ export default function ComponentLayer({
               labelColor={labelColor}
               brightness={cr?.brightness ?? 0}
               reading={reading}
+              rawReading={cr?.reading}
+              pinVoltages={simResult?.pinVoltages}
+              isSimulating={isSimulating}
+              eraseMode={eraseMode}
               on={Boolean(cr?.on) || Boolean(comp.props.closed)}
+              onToggleProp={(propKey, val) => onToggleProp(comp.id, propKey, val)}
             />
           </Group>
         );

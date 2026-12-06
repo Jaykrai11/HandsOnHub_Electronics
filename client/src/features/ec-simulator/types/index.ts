@@ -26,6 +26,11 @@ export type ComponentKind =
   | 'flip_flop'
   | 'seven_seg'
   | 'clock'
+  | 'power_5v'
+  | 'logic_input'
+  | 'dip_switch'
+  | 'logic_probe'
+  | 'logic_bar'
   | 'ir_sensor'
   | 'arduino';
 
@@ -35,6 +40,7 @@ export type ComponentCategory =
   | 'Semiconductors'
   | 'Switches'
   | 'Instruments'
+  | 'Digital Toolkit'
   | 'Logic Gates'
   | 'Digital & ICs'
   | 'Microcontrollers & Sensors';
@@ -126,17 +132,27 @@ export interface SimulationResult {
   wireCurrents: WireCurrent[];
 }
 
+export interface FlipFlopMemory {
+  q1: boolean;
+  prevClk1: boolean;
+  q2: boolean;
+  prevClk2: boolean;
+}
+
 export interface TransientState {
   time: number;
   capVoltage: Record<string, number>;
   indCurrent: Record<string, number>;
+  ffMemory: Record<string, FlipFlopMemory>;
   scopeTraces: Record<string, { t: number; v: number }[]>;
 }
 
 export interface TransientOptions {
   dt: number;
+  time: number;
   capVoltage: Record<string, number>;
   indCurrent: Record<string, number>;
+  ffMemory: Record<string, FlipFlopMemory>;
 }
 
 export type LogCategory = 'step' | 'reading' | 'sim' | 'warning';

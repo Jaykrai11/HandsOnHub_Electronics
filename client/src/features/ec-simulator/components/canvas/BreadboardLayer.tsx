@@ -146,10 +146,12 @@ const BreadboardLayer = memo(function BreadboardLayer({ dark, hover }: Props) {
       {railBand(ROW_TOP_NEG, colors.negRailBg)}
       {railStripe(ROW_TOP_NEG, colors.negRailLine, false)}
 
-      {/* Top Rail Labels (+ and − on both Left and Right) */}
+      {/* Top Rail Labels (+ and − on Left, Center, and Right) */}
       <Text x={14} y={BOARD_PAD_Y + ROW_TOP_POS * HOLE_PITCH - 6} text="+" fontSize={13} fontStyle="bold" fill={colors.posRailLine} align="center" width={14} />
+      <Text x={w / 2 - 7} y={BOARD_PAD_Y + ROW_TOP_POS * HOLE_PITCH - 13} text="+" fontSize={10} fontStyle="bold" fill={colors.posRailLine} align="center" width={14} />
       <Text x={w - 28} y={BOARD_PAD_Y + ROW_TOP_POS * HOLE_PITCH - 6} text="+" fontSize={13} fontStyle="bold" fill={colors.posRailLine} align="center" width={14} />
       <Text x={14} y={BOARD_PAD_Y + ROW_TOP_NEG * HOLE_PITCH - 6} text="−" fontSize={14} fontStyle="bold" fill={colors.negRailLine} align="center" width={14} />
+      <Text x={w / 2 - 7} y={BOARD_PAD_Y + ROW_TOP_NEG * HOLE_PITCH + 5} text="−" fontSize={11} fontStyle="bold" fill={colors.negRailLine} align="center" width={14} />
       <Text x={w - 28} y={BOARD_PAD_Y + ROW_TOP_NEG * HOLE_PITCH - 6} text="−" fontSize={14} fontStyle="bold" fill={colors.negRailLine} align="center" width={14} />
 
       {/* ── UPPER TERMINAL TIE-POINT SECTION (Rows A–E) ────────────────────── */}
@@ -198,10 +200,12 @@ const BreadboardLayer = memo(function BreadboardLayer({ dark, hover }: Props) {
       {railBand(ROW_BOT_POS, colors.posRailBg)}
       {railStripe(ROW_BOT_POS, colors.posRailLine, false)}
 
-      {/* Bottom Rail Labels (− and + on both Left and Right) */}
+      {/* Bottom Rail Labels (− and + on Left, Center, and Right) */}
       <Text x={14} y={BOARD_PAD_Y + ROW_BOT_NEG * HOLE_PITCH - 6} text="−" fontSize={14} fontStyle="bold" fill={colors.negRailLine} align="center" width={14} />
+      <Text x={w / 2 - 7} y={BOARD_PAD_Y + ROW_BOT_NEG * HOLE_PITCH - 13} text="−" fontSize={11} fontStyle="bold" fill={colors.negRailLine} align="center" width={14} />
       <Text x={w - 28} y={BOARD_PAD_Y + ROW_BOT_NEG * HOLE_PITCH - 6} text="−" fontSize={14} fontStyle="bold" fill={colors.negRailLine} align="center" width={14} />
       <Text x={14} y={BOARD_PAD_Y + ROW_BOT_POS * HOLE_PITCH - 6} text="+" fontSize={13} fontStyle="bold" fill={colors.posRailLine} align="center" width={14} />
+      <Text x={w / 2 - 7} y={BOARD_PAD_Y + ROW_BOT_POS * HOLE_PITCH + 5} text="+" fontSize={10} fontStyle="bold" fill={colors.posRailLine} align="center" width={14} />
       <Text x={w - 28} y={BOARD_PAD_Y + ROW_BOT_POS * HOLE_PITCH - 6} text="+" fontSize={13} fontStyle="bold" fill={colors.posRailLine} align="center" width={14} />
 
       {/* ── TOP COLUMN NUMBERS (Row index 2, cleanly above Row A) ───────────── */}
