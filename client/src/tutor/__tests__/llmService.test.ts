@@ -6,7 +6,7 @@ import { buildTutorSystemPrompt } from '../services/tutorPrompt';
 import { detectCircuitMistakes } from '../rules/mistakeDetector';
 
 describe('buildTutorSystemPrompt', () => {
-  it('includes Socratic rules, lesson goal, snapshot, and detected issues', () => {
+  it('includes direct-solution rules, lesson goal, snapshot, and detected issues', () => {
     const snapshot = exportCircuitSnapshot(
       [
         {
@@ -38,8 +38,8 @@ describe('buildTutorSystemPrompt', () => {
     const issues = detectCircuitMistakes(snapshot);
     const prompt = buildTutorSystemPrompt(snapshot, issues, "Learn Ohm's Law");
 
-    expect(prompt).toContain('Socratic electronics tutor');
-    expect(prompt).toContain('ONE step');
+    expect(prompt).toContain('DIRECT, COMPLETE SOLUTION');
+    expect(prompt).toContain('exact breadboard holes');
     expect(prompt).toContain("Learn Ohm's Law");
     expect(prompt).toContain('led-no-resistor');
     expect(prompt).toContain('missing-ground');

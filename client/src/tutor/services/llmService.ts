@@ -58,8 +58,8 @@ export function createOpenAiCompatibleAdapter(
         body: JSON.stringify({
           model: request.model,
           messages: request.messages,
-          temperature: request.temperature ?? 0.4,
-          max_tokens: request.maxTokens ?? 300,
+          temperature: request.temperature ?? 0.3,
+          max_tokens: request.maxTokens ?? 800,
         }),
       });
 
@@ -106,7 +106,7 @@ export async function sendTutorMessage(params: SendTutorMessageParams): Promise<
   return adapter.complete({
     model: params.model ?? config.model,
     messages,
-    temperature: 0.4,
-    maxTokens: 300,
+    temperature: 0.3,
+    maxTokens: 800,
   });
 }

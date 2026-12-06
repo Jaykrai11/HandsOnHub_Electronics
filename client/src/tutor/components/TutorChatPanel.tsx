@@ -212,8 +212,8 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
         {messages.length === 0 ? (
           <div className="rounded-md border border-dashed border-[var(--border-color,#d1d5db)] p-3 text-[var(--text-secondary,#6b7280)]">
-            Set a lesson goal above and ask a question about your breadboard circuit. I will guide
-            you one step at a time.
+            Set a lesson goal above and ask about your circuit. I will give you the exact
+            components, values, and breadboard hole connections to make it work.
           </div>
         ) : (
           messages.map((msg) => (
