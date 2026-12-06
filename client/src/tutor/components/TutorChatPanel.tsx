@@ -83,9 +83,8 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
     }
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = input.trim();
+  const submitMessage = async (rawText: string) => {
+    const trimmed = rawText.trim();
     if (!trimmed || isLoading) return;
 
     const now = new Date().toISOString();
@@ -141,6 +140,11 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitMessage(input);
   };
 
   return (
@@ -212,8 +216,8 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
         {messages.length === 0 ? (
           <div className="rounded-md border border-dashed border-[var(--border-color,#d1d5db)] p-3 text-[var(--text-secondary,#6b7280)]">
-            Set a lesson goal above and ask about your circuit. I will give you the exact
-            components, values, and breadboard hole connections to make it work.
+            Set a lesson goal above and ask about your circuit. I will guide you step by step using
+            HandsOnHub components, check your progress, and answer "Why this?" anytime.
           </div>
         ) : (
           messages.map((msg) => (
@@ -254,6 +258,26 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
         onSubmit={handleSend}
         className="border-t border-[var(--border-color,#e5e7eb)] p-2.5 space-y-1.5"
       >
+        {messages.some((m) => m.role === 'assistant') && (
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => void submitMessage('Done')}
+              className="rounded border border-indigo-500/40 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-500/20 disabled:opacity-50 dark:text-indigo-300"
+            >
+              Done, next step
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => void submitMessage('Why this?')}
+              className="rounded border border-[var(--border-color,#d1d5db)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary,#4b5563)] hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+            >
+              Why this?
+            </button>
+          </div>
+        )}
         <div className="flex gap-1.5">
           <input
             type="text"

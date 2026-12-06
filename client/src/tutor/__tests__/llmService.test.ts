@@ -6,7 +6,7 @@ import { buildTutorSystemPrompt } from '../services/tutorPrompt';
 import { detectCircuitMistakes } from '../rules/mistakeDetector';
 
 describe('buildTutorSystemPrompt', () => {
-  it('includes direct-solution rules, lesson goal, snapshot, and detected issues', () => {
+  it('includes HandsOnHub inventory, step-by-step check-in, and detected issues', () => {
     const snapshot = exportCircuitSnapshot(
       [
         {
@@ -38,8 +38,10 @@ describe('buildTutorSystemPrompt', () => {
     const issues = detectCircuitMistakes(snapshot);
     const prompt = buildTutorSystemPrompt(snapshot, issues, "Learn Ohm's Law");
 
-    expect(prompt).toContain('DIRECT, COMPLETE SOLUTION');
-    expect(prompt).toContain('exact breadboard holes');
+    expect(prompt).toContain('Available HandsOnHub components ONLY');
+    expect(prompt).toContain('Have you done this?');
+    expect(prompt).toContain('Why this?');
+    expect(prompt).toContain('NEVER use "..."');
     expect(prompt).toContain("Learn Ohm's Law");
     expect(prompt).toContain('led-no-resistor');
     expect(prompt).toContain('missing-ground');

@@ -142,4 +142,42 @@ describe('TutorChatPanel', () => {
     expect(screen.getByText('Where do I start?')).toBeTruthy();
     expect(screen.getByText('First step: check your ground connection.')).toBeTruthy();
   });
+
+  it('shows Done and Why this? quick-reply buttons after an assistant reply', async () => {
+    const mockAdapter: LlmAdapter = {
+      complete: vi
+        .fn()
+        .mockResolvedValueOnce('Step: Place a 330 Ohm resistor at a2 to a6. Have you done this?')
+        .mockResolvedValueOnce('The resistor limits current so the LED does not burn out.'),
+    };
+
+    render(
+      <TutorChatPanel
+        components={unsafeCircuit}
+        wires={[]}
+        simResult={null}
+        adapter={mockAdapter}
+      />,
+    );
+
+    expect(screen.queryByText('Done, next step')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Message to AI Tutor/i), {
+      target: { value: 'Help me fix this' },
+    });
+    fireEvent.click(screen.getByLabelText(/Send message/i));
+
+    await waitFor(() => {
+      expect(screen.getByText('Why this?')).toBeTruthy();
+      expect(screen.getByText('Done, next step')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByText('Why this?'));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('The resistor limits current so the LED does not burn out.'),
+      ).toBeTruthy();
+    });
+  });
 });
