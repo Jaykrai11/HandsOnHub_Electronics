@@ -7,11 +7,25 @@ import SimulatorCanvas from './components/canvas/SimulatorCanvas';
 import PropertiesPanel from './components/panels/PropertiesPanel';
 import LabLogPanel from './components/panels/LabLogPanel';
 import DigitalToolkitPanel from './components/panels/DigitalToolkitPanel';
+import { TutorChatPanel } from '../../tutor/components/TutorChatPanel';
+import type { TutorLogEvent } from '../../tutor/types';
 import './simulator.css';
 
 const ECSimulator: React.FC = () => {
-  const { theme, tool, hint } = useSimulatorStore();
+  const { theme, tool, hint, components, wires, simResult } = useSimulatorStore();
   const [mobilePanel, setMobilePanel] = useState<'library' | 'properties' | null>(null);
+  const [rightTab, setRightTab] = useState<'inspector' | 'tutor'>('inspector');
+
+  const handleLogTutorEvent = useCallback((event: TutorLogEvent) => {
+    const issuesSuffix =
+      event.detectedIssueIds.length > 0 ? ` | Issues: ${event.detectedIssueIds.join(', ')}` : '';
+    const goalPrefix = event.lessonGoal ? `[Goal: ${event.lessonGoal}] ` : '';
+    useSimulatorStore.getState().addLog({
+      type: event.detectedIssueIds.length > 0 ? 'warning' : 'step',
+      title: event.role === 'user' ? 'Tutor Question' : 'AI Tutor Reply',
+      details: `${goalPrefix}${event.message}${issuesSuffix}`,
+    });
+  }, []);
 
   // Responsive panel widths with optional drag-resize override
   const [leftWidth, setLeftWidth] = useState<number | null>(null);
@@ -267,7 +281,7 @@ const ECSimulator: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Aside: Component Inspector & Dossier */}
+        {/* Right Aside: Component Inspector & AI Tutor */}
         <aside
           className={`ecs-panel-wrapper right-wrapper${mobilePanel === 'properties' ? ' mobile-open' : ''}${
             rightCollapsed ? ' collapsed' : ''
@@ -275,7 +289,44 @@ const ECSimulator: React.FC = () => {
           style={!rightCollapsed && rightWidth ? { width: `${rightWidth}px`, flex: `0 0 ${rightWidth}px` } : undefined}
           aria-label="Inspector and Properties"
         >
-          <PropertiesPanel onClose={() => setMobilePanel(null)} />
+          <div className="flex h-full flex-col">
+            <div className="flex border-b border-[var(--border-color,#e5e7eb)] bg-[var(--panel-bg,#ffffff)]">
+              <button
+                type="button"
+                onClick={() => setRightTab('inspector')}
+                className={`flex-1 py-2 text-xs font-semibold transition-colors ${
+                  rightTab === 'inspector'
+                    ? 'border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                    : 'text-[var(--text-secondary,#6b7280)] hover:text-[var(--text-primary,#111827)]'
+                }`}
+              >
+                Inspector
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab('tutor')}
+                className={`flex-1 py-2 text-xs font-semibold transition-colors ${
+                  rightTab === 'tutor'
+                    ? 'border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                    : 'text-[var(--text-secondary,#6b7280)] hover:text-[var(--text-primary,#111827)]'
+                }`}
+              >
+                AI Tutor
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden">
+              {rightTab === 'inspector' ? (
+                <PropertiesPanel onClose={() => setMobilePanel(null)} />
+              ) : (
+                <TutorChatPanel
+                  components={components}
+                  wires={wires}
+                  simResult={simResult}
+                  onLogTutorEvent={handleLogTutorEvent}
+                />
+              )}
+            </div>
+          </div>
         </aside>
       </div>
     </div>
