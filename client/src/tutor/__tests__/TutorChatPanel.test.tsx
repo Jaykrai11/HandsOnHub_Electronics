@@ -6,6 +6,7 @@ import { TutorChatPanel } from '../components/TutorChatPanel';
 import type { LlmAdapter } from '../types';
 
 afterEach(() => {
+  window.localStorage.clear();
   cleanup();
 });
 
@@ -106,5 +107,39 @@ describe('TutorChatPanel', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toContain('Network error');
     });
+  });
+
+  it('persists conversation history and lesson goal across remounts until reset', async () => {
+    const mockAdapter: LlmAdapter = {
+      complete: vi.fn(async () => 'First step: check your ground connection.'),
+    };
+
+    const { unmount } = render(
+      <TutorChatPanel
+        components={unsafeCircuit}
+        wires={[]}
+        simResult={null}
+        adapter={mockAdapter}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Lesson Goal/i), {
+      target: { value: 'Learn KVL' },
+    });
+    fireEvent.change(screen.getByLabelText(/Message to AI Tutor/i), {
+      target: { value: 'Where do I start?' },
+    });
+    fireEvent.click(screen.getByLabelText(/Send message/i));
+
+    await waitFor(() => {
+      expect(screen.getByText('First step: check your ground connection.')).toBeTruthy();
+    });
+
+    unmount();
+
+    render(<TutorChatPanel components={unsafeCircuit} wires={[]} simResult={null} />);
+    expect((screen.getByLabelText(/Lesson Goal/i) as HTMLInputElement).value).toBe('Learn KVL');
+    expect(screen.getByText('Where do I start?')).toBeTruthy();
+    expect(screen.getByText('First step: check your ground connection.')).toBeTruthy();
   });
 });

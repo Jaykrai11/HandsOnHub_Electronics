@@ -1,10 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RotateCcw, Send, Sparkles } from 'lucide-react';
 import type { PlacedComponent, SimulationResult, Wire } from '../../features/ec-simulator/types';
 import { detectCircuitMistakes } from '../rules/mistakeDetector';
 import { sendTutorMessage } from '../services/llmService';
 import { exportCircuitSnapshot } from '../services/snapshotExporter';
 import type { LlmAdapter, TutorLogEvent, TutorMessage } from '../types';
+
+const HISTORY_STORAGE_KEY = 'handsonhub.tutor.messages';
+const GOAL_STORAGE_KEY = 'handsonhub.tutor.goal';
+
+function loadStoredMessages(): TutorMessage[] {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TutorMessage[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadStoredGoal(): string {
+  try {
+    return window.localStorage.getItem(GOAL_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 export interface TutorChatPanelProps {
   components: readonly PlacedComponent[];
@@ -21,11 +43,27 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
   onLogTutorEvent,
   adapter,
 }) => {
-  const [lessonGoal, setLessonGoal] = useState('');
+  const [lessonGoal, setLessonGoal] = useState<string>(loadStoredGoal);
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<TutorMessage[]>([]);
+  const [messages, setMessages] = useState<TutorMessage[]>(loadStoredMessages);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      // Ignore storage quota / restricted environment errors
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(GOAL_STORAGE_KEY, lessonGoal);
+    } catch {
+      // Ignore storage quota / restricted environment errors
+    }
+  }, [lessonGoal]);
 
   const snapshot = useMemo(
     () => exportCircuitSnapshot(components, wires, simResult),
@@ -38,6 +76,11 @@ export const TutorChatPanel: React.FC<TutorChatPanelProps> = ({
     setMessages([]);
     setError(null);
     setInput('');
+    try {
+      window.localStorage.removeItem(HISTORY_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   const handleSend = async (e: React.FormEvent) => {
